@@ -64,4 +64,29 @@ class AuthTest extends TestCase
         $this->assertEquals($response->json()['message'], "access granted");
         //dd($response);
     }
+
+    public function test_user_can_refresh_token_successfully(): void
+    {
+        $loginResponse = $this->postJson(route('api.login'), [
+            'email' => 'gaitan.jorgegonzalo959@gmail.com',
+            'password' => 'Prueba123'
+        ]);
+        $loginResponse->assertStatus(200);
+        $token = $loginResponse->json('auth_token');
+
+        $response = $this->postJson(route('api.refresh'), [], [
+            'Authorization' => 'Bearer ' . $token
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals("Refresh ok - access granted", $response->json('message'));
+        $this->assertNotEmpty($response->json('auth_token'));
+        $this->assertNotEquals($token, $response->json('auth_token'));
+    }
+
+    public function test_refresh_fails_without_token(): void
+    {
+        $response = $this->postJson(route('api.refresh'));
+        $response->assertStatus(401);
+    }
 }

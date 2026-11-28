@@ -23,9 +23,12 @@ Route::get('countries/{country_id}/states', [CountriesController::class, 'getSta
 Route::get('states/{state_id}/locations', [StatesController::class, 'getLocationsByState'])->name('api.locations.search');
 
 //AUTH
+Route::middleware(['jwt_cookies'])->group(function () {
+    Route::post('refresh', [AuthController::class, 'refresh'])->name('api.refresh');
+});
+
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->group(function () {
-    Route::post('logout', [AuthController::class, 'logout']);
-    Route::post('refresh', [AuthController::class, 'refresh']);
+    Route::post('logout', [AuthController::class, 'logout'])->name('api.logout');
 });
 
 //USER MANAGMENT

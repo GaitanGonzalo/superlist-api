@@ -37,17 +37,26 @@ class AuthController extends Controller
         ->cookie('AUTH_TOKEN', $token, 120, '/', null, true, true, false, 'None');
     }
     public function refresh(Request $request){
-
         try {
-            // Obtener el token actual del usuario
-            $token = JWTAuth::getToken();
-            
-            // Verificar que el token es válido
-            if (!$token) {
-                return response()->json(['error' => 'Unauthorized'], 401);
+            $token = $request->bearerToken();
+            if (!$token && $request->hasCookie('AUTH_TOKEN')) {
+                $token = $request->cookie('AUTH_TOKEN');
             }
-            // Renovar el token
-            $newToken = JWTAuth::refresh($token);
+            if (!$token) {
+                $token = JWTAuth::getToken();
+            }
+
+            if (!$token) {
+                return response()->json(['error' => 'Unauthorized', 'message' => 'Authorization Token not found'], 401);
+            }
+
+            // Establecer el token en Tymon
+            if (is_string($token)) {
+                JWTAuth::setToken($token);
+            }
+
+            // Renovar el token (Tymon permite renovar tokens expirados dentro del refresh_ttl)
+            $newToken = JWTAuth::refresh();
             
             // Obtener el usuario asociado al nuevo token
             $user = JWTAuth::setToken($newToken)->toUser();
@@ -58,13 +67,17 @@ class AuthController extends Controller
                 'user' => $user
             ];
     
-            // Devolver el nuevo token al usuario
             return response()->json($response)
-            ->cookie('AUTH_TOKEN', $newToken, 120, '/', null, true, true, false, 'None');
+                ->cookie('AUTH_TOKEN', $newToken, 120, '/', null, true, true, false, 'None');
     
+        } catch (\Tymon\JWTAuth\Exceptions\TokenBlacklistedException $e) {
+            return response()->json(['error' => 'Token is Blacklisted', 'message' => 'Token has been blacklisted'], 401);
+        } catch (\Tymon\JWTAuth\Exceptions\TokenExpiredException $e) {
+            return response()->json(['error' => 'Refresh TTL Expired', 'message' => 'Token cannot be refreshed anymore'], 401);
         } catch (JWTException $e) {
-            // Si hay algún error en la renovación del token, devolver un error
-            return response()->json(['error' => 'Could not refresh token'], 500);
+            return response()->json(['error' => 'Could not refresh token', 'message' => $e->getMessage()], 401);
+        } catch (\Throwable $th) {
+            return response()->json(['error' => 'Could not refresh token', 'message' => $th->getMessage()], 500);
         }
     }
 
