@@ -6,6 +6,7 @@ use App\Models\Products;
 use App\Models\Stores;
 use App\Models\ProductsPricesStores;
 use App\Http\Resources\ProductResource;
+use App\Http\Requests\StoreProductRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\JsonResponse;
@@ -73,6 +74,54 @@ class ProductsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'No se pudo obtener Productos -[P-001]',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Store a new product in the catalog (Admin or Collaborator only).
+     *
+     * @param StoreProductRequest $request
+     * @return JsonResponse
+     */
+    public function store(StoreProductRequest $request): JsonResponse
+    {
+        try {
+            $user = auth()->user();
+            if (!$user || !$user->canManageProducts()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permisos para administrar productos',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403
+                    ]
+                ], 403);
+            }
+
+            $data = $request->validated();
+            $data['user_creator_id'] = $user->id;
+            $data['deleted'] = 0;
+
+            $product = Products::create($data);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Producto creado exitosamente',
+                'data' => new ProductResource($product)
+            ], 201);
+        } catch (\Throwable $th) {
+            Log::error('Error storing product: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al crear producto',
                 'errors' => [
                     'error' => 'Internal Server Error',
                     'statusCode' => 500

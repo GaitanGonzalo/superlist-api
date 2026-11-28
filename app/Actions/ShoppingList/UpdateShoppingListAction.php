@@ -104,10 +104,13 @@ class UpdateShoppingListAction
                 }
             }
 
-            // Register prices if store is defined
+            // Register prices if store is defined and items have catalog product_id
             $storeId = $shoppingList->store_id;
             if (!empty($storeId) && !empty($productList)) {
-                $this->registerPriceAction->execute($userId, $storeId, $productList);
+                $catalogItems = array_filter($productList, fn($item) => !empty($item['product_id']));
+                if (!empty($catalogItems)) {
+                    $this->registerPriceAction->execute($userId, $storeId, $catalogItems);
+                }
             }
 
             // Reload items relation

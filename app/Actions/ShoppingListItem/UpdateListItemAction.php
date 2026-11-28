@@ -37,8 +37,8 @@ class UpdateListItemAction
                 'deleted' => 0, // Reactivate if updated
             ]);
 
-            // Register price if list has store_id defined
-            if (!empty($shoppingList->store_id)) {
+            // Register price if list has store_id defined and item is cataloged
+            if (!empty($shoppingList->store_id) && !empty($item->product_id)) {
                 $this->registerPriceAction->execute($userId, $shoppingList->store_id, [$data]);
             }
 

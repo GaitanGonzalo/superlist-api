@@ -76,6 +76,16 @@ class User extends Authenticatable implements JWTSubject
         return $this->role_id === 3;
     }
 
+    public function isCollaborator(): bool
+    {
+        return $this->role_id === 2;
+    }
+
+    public function canManageProducts(): bool
+    {
+        return in_array($this->role_id, [2, 3]);
+    }
+
     public function country(){
         return $this->belongsTo(Countries::class);
     }

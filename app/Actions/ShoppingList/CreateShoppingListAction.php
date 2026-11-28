@@ -75,9 +75,12 @@ class CreateShoppingListAction
                 // Insert items using ShoppingListItem model insert for bulk timestamps
                 ShoppingListItem::insert($itemsToInsert);
 
-                // Register prices if store is defined
+                // Register prices if store is defined and items have catalog product_id
                 if (!empty($shoppingList->store_id)) {
-                    $this->registerPriceAction->execute($userId, $shoppingList->store_id, $productList);
+                    $catalogItems = array_filter($productList, fn($item) => !empty($item['product_id']));
+                    if (!empty($catalogItems)) {
+                        $this->registerPriceAction->execute($userId, $shoppingList->store_id, $catalogItems);
+                    }
                 }
             }
 

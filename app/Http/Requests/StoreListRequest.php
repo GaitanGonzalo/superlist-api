@@ -32,7 +32,7 @@ class StoreListRequest extends FormRequest
             'actual_total' => 'nullable|numeric',
             'product_list' => 'nullable|array',
             'product_list.*.uuid' => 'required|string',
-            'product_list.*.product_id' => 'required|integer|exists:products,id',
+            'product_list.*.product_id' => 'nullable|integer|exists:products,id',
             'product_list.*.name' => 'required|string|max:255',
             'product_list.*.quantity' => 'required|integer|min:1',
             'product_list.*.price' => 'required|numeric|min:0',

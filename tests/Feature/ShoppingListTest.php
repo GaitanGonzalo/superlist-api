@@ -536,4 +536,52 @@ class ShoppingListTest extends TestCase
             'deleted' => 1,
         ]);
     }
+
+    /**
+     * Test list creation with uncataloged items (null product_id) does not register prices.
+     */
+    public function test_user_can_create_shopping_list_with_uncataloged_items_and_null_product_id(): void
+    {
+        $user = User::first();
+        $store = Stores::create([
+            'name' => 'Supermercado Test Uncataloged',
+            'uuid' => (string) Str::uuid(),
+            'address' => 'Av. Uncataloged 123',
+            'is_subsidiary' => false,
+        ]);
+
+        $data = [
+            'uuid' => (string) Str::uuid(),
+            'store_id' => $store->uuid,
+            'store_name' => $store->name,
+            'is_finished' => false,
+            'total_spent' => 200.00,
+            'actual_total' => 200.00,
+            'product_list' => [
+                [
+                    'uuid' => (string) Str::uuid(),
+                    'product_id' => null, // Custom uncataloged item
+                    'name' => 'Verduras Varias de Huerta',
+                    'quantity' => 1,
+                    'price' => 200.00,
+                    'is_purchased' => false,
+                ],
+            ],
+        ];
+
+        $response = $this->postJson(route('api.lists.store'), $data, $this->getAuthHeaderForUser($user));
+
+        $response->assertStatus(201);
+        $response->assertJsonPath('success', true);
+
+        // Verify item was created with null product_id
+        $this->assertDatabaseHas('shopping_list_items', [
+            'product_id' => null,
+            'name' => 'Verduras Varias de Huerta',
+            'price' => 200.00,
+        ]);
+
+        // Verify no price record was registered in products_prices_stores
+        $this->assertDatabaseCount('products_prices_stores', 0);
+    }
 }
