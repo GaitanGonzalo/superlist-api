@@ -7,6 +7,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
 use App\Models\Stores;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CreateShoppingListAction
 {
@@ -40,7 +41,7 @@ class CreateShoppingListAction
             // Create Shopping List
             $shoppingList = ShoppingList::create([
                 'user_id' => $userId,
-                'uuid' => $data['uuid'] ?? null,
+                'uuid' => !empty($data['uuid']) ? $data['uuid'] : (string) Str::uuid(),
                 'store_id' => $storeId,
                 'store_name' => !empty($data['store_name']) ? $data['store_name'] : 'Sin comercio definido',
                 'store_address' => $data['store_address'] ?? null,
@@ -60,12 +61,12 @@ class CreateShoppingListAction
                 foreach ($productList as $item) {
                     $itemsToInsert[] = [
                         'shopping_list_id' => $shoppingList->id,
-                        'uuid' => $item['uuid'],
-                        'product_id' => $item['product_id'],
+                        'uuid' => !empty($item['uuid']) ? $item['uuid'] : (string) Str::uuid(),
+                        'product_id' => $item['product_id'] ?? null,
                         'name' => $item['name'],
                         'quantity' => $item['quantity'],
                         'price' => $item['price'],
-                        'is_purchased' => $item['is_purchased'] ? 1 : 0,
+                        'is_purchased' => !empty($item['is_purchased']) ? 1 : 0,
                         'deleted' => 0,
                         'created_at' => $now,
                         'updated_at' => $now,

@@ -16,7 +16,7 @@ class ShoppingListResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'uuid' => $this->uuid,
+            'uuid' => !empty($this->uuid) ? $this->uuid : (string)$this->id,
             'user_id' => (int)$this->user_id,
             'store_id' => $this->store_id,
             'store_name' => $this->store_name,

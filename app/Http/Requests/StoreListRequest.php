@@ -31,7 +31,7 @@ class StoreListRequest extends FormRequest
             'total_spent' => 'nullable|numeric',
             'actual_total' => 'nullable|numeric',
             'product_list' => 'nullable|array',
-            'product_list.*.uuid' => 'required|string',
+            'product_list.*.uuid' => 'nullable|string',
             'product_list.*.product_id' => 'nullable|integer|exists:products,id',
             'product_list.*.name' => 'required|string|max:255',
             'product_list.*.quantity' => 'required|integer|min:1',

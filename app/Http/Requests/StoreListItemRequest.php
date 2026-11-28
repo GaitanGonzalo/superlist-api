@@ -22,7 +22,7 @@ class StoreListItemRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'uuid' => 'required|string',
+            'uuid' => 'nullable|string',
             'product_id' => 'nullable|integer|exists:products,id',
             'name' => 'required|string|max:255',
             'quantity' => 'required|integer|min:1',

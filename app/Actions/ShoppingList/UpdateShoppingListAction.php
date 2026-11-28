@@ -64,10 +64,7 @@ class UpdateShoppingListAction
             $processedUuids = [];
 
             foreach ($productList as $itemData) {
-                $uuid = $itemData['uuid'] ?? null;
-                if (empty($uuid)) {
-                    continue;
-                }
+                $uuid = !empty($itemData['uuid']) ? $itemData['uuid'] : (string) \Illuminate\Support\Str::uuid();
 
                 $processedUuids[] = $uuid;
 
@@ -75,11 +72,11 @@ class UpdateShoppingListAction
                     // Update existing item
                     $item = $existingItems->get($uuid);
                     $item->update([
-                        'product_id' => $itemData['product_id'],
+                        'product_id' => $itemData['product_id'] ?? null,
                         'name' => $itemData['name'],
                         'quantity' => $itemData['quantity'],
                         'price' => $itemData['price'],
-                        'is_purchased' => $itemData['is_purchased'] ? 1 : 0,
+                        'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0, // Ensure it's active
                     ]);
                 } else {
@@ -87,11 +84,11 @@ class UpdateShoppingListAction
                     ShoppingListItem::create([
                         'shopping_list_id' => $shoppingList->id,
                         'uuid' => $uuid,
-                        'product_id' => $itemData['product_id'],
+                        'product_id' => $itemData['product_id'] ?? null,
                         'name' => $itemData['name'],
                         'quantity' => $itemData['quantity'],
                         'price' => $itemData['price'],
-                        'is_purchased' => $itemData['is_purchased'] ? 1 : 0,
+                        'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0,
                     ]);
                 }

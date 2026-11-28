@@ -182,9 +182,10 @@ class ShoppingListTest extends TestCase
         );
 
         $response->assertStatus(200);
+        $response->assertJsonPath('success', true);
 
         // Response should not contain User 2's list
-        $data = $response->json('data');
+        $data = $response->json('data.data');
         $this->assertCount(0, $data);
 
         // Attempting to show user 2 list directly from user 1 should return 404
@@ -583,5 +584,80 @@ class ShoppingListTest extends TestCase
 
         // Verify no price record was registered in products_prices_stores
         $this->assertDatabaseCount('products_prices_stores', 0);
+    }
+
+    /**
+     * Test list creation assigns UUIDs automatically when omitted.
+     */
+    public function test_user_can_create_shopping_list_with_auto_generated_uuids(): void
+    {
+        $user = User::first();
+
+        $data = [
+            'store_name' => 'Comercio Auto UUID',
+            'product_list' => [
+                [
+                    'name' => 'Artículo Sin UUID',
+                    'quantity' => 2,
+                    'price' => 150.00,
+                    'is_purchased' => false,
+                ]
+            ]
+        ];
+
+        $response = $this->postJson(route('api.lists.store'), $data, $this->getAuthHeaderForUser($user));
+
+        $response->assertStatus(201);
+        $response->assertJsonPath('success', true);
+
+        $createdUuid = $response->json('data.uuid');
+        $this->assertNotNull($createdUuid);
+        $this->assertTrue(Str::isUuid($createdUuid));
+
+        $itemUuid = $response->json('data.items.0.uuid');
+        $this->assertNotNull($itemUuid);
+        $this->assertTrue(Str::isUuid($itemUuid));
+    }
+
+    /**
+     * Test shopping list index returns standardized resource structure.
+     */
+    public function test_shopping_list_index_returns_standard_resource_structure(): void
+    {
+        $user = User::first();
+
+        // Create list for user
+        $list = ShoppingList::create([
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'store_name' => 'Supermercado Central',
+            'total_spent' => 250.0,
+            'actual_total' => 250.0,
+            'deleted' => 0,
+        ]);
+
+        ShoppingListItem::create([
+            'shopping_list_id' => $list->id,
+            'uuid' => (string) Str::uuid(),
+            'product_id' => null,
+            'name' => 'Manzanas',
+            'quantity' => 3,
+            'price' => 50.0,
+            'is_purchased' => 1,
+            'deleted' => 0,
+        ]);
+
+        $response = $this->getJson(route('api.lists.index'), $this->getAuthHeaderForUser($user));
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('success', true);
+        $response->assertJsonPath('message', 'Listas de compras obtenidas exitosamente');
+
+        $lists = $response->json('data.data');
+        $this->assertNotEmpty($lists);
+        $this->assertEquals($list->uuid, $lists[0]['uuid']);
+        $this->assertEquals('Supermercado Central', $lists[0]['store_name']);
+        $this->assertNotEmpty($lists[0]['items']);
+        $this->assertNull($lists[0]['items'][0]['product_id']);
     }
 }

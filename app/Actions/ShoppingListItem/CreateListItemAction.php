@@ -29,12 +29,12 @@ class CreateListItemAction
         return DB::transaction(function () use ($userId, $shoppingList, $data) {
             $item = ShoppingListItem::create([
                 'shopping_list_id' => $shoppingList->id,
-                'uuid' => $data['uuid'],
-                'product_id' => $data['product_id'],
+                'uuid' => !empty($data['uuid']) ? $data['uuid'] : (string) \Illuminate\Support\Str::uuid(),
+                'product_id' => $data['product_id'] ?? null,
                 'name' => $data['name'],
                 'quantity' => $data['quantity'],
                 'price' => $data['price'],
-                'is_purchased' => $data['is_purchased'] ? 1 : 0,
+                'is_purchased' => !empty($data['is_purchased']) ? 1 : 0,
                 'deleted' => 0,
             ]);
 
