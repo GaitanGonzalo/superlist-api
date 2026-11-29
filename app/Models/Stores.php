@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Stores extends Model
 {
@@ -23,4 +24,13 @@ class Stores extends Model
     protected $hidden = [
         'deleted'
     ];
+
+    protected static function booted()
+    {
+        static::creating(function ($store) {
+            if (empty($store->uuid)) {
+                $store->uuid = (string) Str::uuid();
+            }
+        });
+    }
 }

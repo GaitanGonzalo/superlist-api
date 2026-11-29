@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Stores;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class StoresController extends Controller
 {
@@ -78,7 +79,7 @@ class StoresController extends Controller
     public function store(Request $request)
     {
         try {
-            $request->validate([
+            $validated = $request->validate([
                 'name' => 'required|string|max:255',
                 'identification_number' => 'nullable|string|max:20',
                 'cp' => 'nullable|string|max:10',
@@ -91,17 +92,36 @@ class StoresController extends Controller
                 'is_subsidiary' => 'required|boolean'
             ]);
 
-            $store = Stores::create($request->all());
+            $data = $validated;
+            if (isset($data['address_number'])) {
+                if (is_numeric($data['address_number'])) {
+                    $data['address_number'] = (int) $data['address_number'];
+                } else {
+                    $numericOnly = preg_replace('/\D/', '', $data['address_number']);
+                    $data['address_number'] = !empty($numericOnly) ? (int) $numericOnly : null;
+                }
+            }
+
+            $store = Stores::create($data);
 
             return response()->json([
+                'success' => true,
                 'message' => 'Tienda creada exitosamente',
-                'store' => $store
+                'store' => $store,
+                'data' => $store
             ], 201);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación al crear comercio',
+                'errors' => $ve->errors()
+            ], 422);
         } catch (\Throwable $th) {
-            Log::info('Create Store', [
-                'error' => $th->getMessage()
+            Log::error('Create Store error: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
             ]);
             return response()->json([
+                'success' => false,
                 'message' => 'No se pudo crear la tienda -[C-001]',
                 'errors' => [
                     'error' => 'Internal error',
