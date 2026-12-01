@@ -41,7 +41,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('user')->grou
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->group(function () {
     Route::get('/', [ProductsController::class, 'search'])->name('api.products.search');
     Route::post('/', [ProductsController::class, 'store'])->name('api.products.store');
-    //Route::patch('/update', [UserController::class, 'update'])->name('api.user.profile');
+    Route::match(['put', 'patch'], '/{product_id}', [ProductsController::class, 'update'])->name('api.products.update');
 });
 
 
@@ -49,8 +49,8 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('stores')->group(function () {
     Route::get('/', [StoresController::class, 'index'])->name('api.stores.index');
     Route::post('/', [StoresController::class, 'store'])->name('api.stores.store');
+    Route::match(['put', 'patch'], '/{store_id}', [StoresController::class, 'update'])->name('api.stores.update');
     Route::get('/{store_id}/products', [ProductsPricesStoresController::class, 'searchProducts'])->name('api.stores.search_products');
-    //Route::patch('/update', [UserController::class, 'update'])->name('api.user.profile');
 });
 
 // SHOPPING LISTS

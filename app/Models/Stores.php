@@ -10,6 +10,7 @@ class Stores extends Model
     protected $fillable = [
         'name',
         'uuid',
+        'user_creator_id',
         'razon_social',
         'address',
         'address_number',
@@ -24,6 +25,11 @@ class Stores extends Model
     protected $hidden = [
         'deleted'
     ];
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'user_creator_id');
+    }
 
     protected static function booted()
     {

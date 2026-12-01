@@ -18,6 +18,7 @@ class ProductResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'ean_code' => $this->ean_code,
+            'user_creator_id' => $this->user_creator_id ? (int)$this->user_creator_id : null,
             'brand_id' => $this->brand_id ? (int)$this->brand_id : null,
             'products_category_id' => $this->products_category_id ? (int)$this->products_category_id : null,
             'rubro_id' => $this->rubro_id,

@@ -7,6 +7,7 @@ use App\Models\Stores;
 use App\Models\ProductsPricesStores;
 use App\Http\Resources\ProductResource;
 use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\UpdateProductRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\JsonResponse;
@@ -122,6 +123,64 @@ class ProductsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al crear producto',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Update an existing product in the catalog (Admin or creator Collaborator only).
+     *
+     * @param UpdateProductRequest $request
+     * @param int|string $productId
+     * @return JsonResponse
+     */
+    public function update(UpdateProductRequest $request, $productId): JsonResponse
+    {
+        try {
+            $product = Products::where('deleted', 0)->find($productId);
+
+            if (!$product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Producto no encontrado',
+                    'errors' => [
+                        'error' => 'Not Found',
+                        'statusCode' => 404
+                    ]
+                ], 404);
+            }
+
+            $user = $request->user();
+            if (!$user || !$user->canEditProduct($product)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permisos para modificar este producto de otro colaborador o administrador',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403
+                    ]
+                ], 403);
+            }
+
+            $product->update($request->validated());
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Producto actualizado exitosamente',
+                'data' => new ProductResource($product->fresh())
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error updating product: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al actualizar producto',
                 'errors' => [
                     'error' => 'Internal Server Error',
                     'statusCode' => 500

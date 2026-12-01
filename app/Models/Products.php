@@ -20,8 +20,13 @@ class Products extends Model
     ];
 
     protected $hidden = [
-        'deleted', 'user_creator_id', 'created_at', 'updated_at'
+        'deleted', 'created_at', 'updated_at'
     ];
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'user_creator_id');
+    }
 
     public static function getAllPaginate(Array $options)
     {

@@ -73,17 +73,44 @@ class User extends Authenticatable implements JWTSubject
 
     public function isAdmin(): bool
     {
-        return $this->role_id === 3;
+        return (int) $this->role_id === 3;
     }
 
     public function isCollaborator(): bool
     {
-        return $this->role_id === 2;
+        return (int) $this->role_id === 2;
+    }
+
+    public function isStandardUser(): bool
+    {
+        return (int) $this->role_id === 1;
     }
 
     public function canManageProducts(): bool
     {
-        return in_array($this->role_id, [2, 3]);
+        return in_array((int) $this->role_id, [2, 3]);
+    }
+
+    public function canEditProduct(Products $product): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ($this->isCollaborator()) {
+            return $product->user_creator_id !== null && (int) $product->user_creator_id === (int) $this->id;
+        }
+        return false;
+    }
+
+    public function canEditStore(Stores $store): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ($this->isCollaborator() || $this->isStandardUser()) {
+            return $store->user_creator_id !== null && (int) $store->user_creator_id === (int) $this->id;
+        }
+        return false;
     }
 
     public function country(){

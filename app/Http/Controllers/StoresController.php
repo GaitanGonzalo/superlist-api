@@ -93,6 +93,7 @@ class StoresController extends Controller
             ]);
 
             $data = $validated;
+            $data['user_creator_id'] = $request->user()->id;
             if (isset($data['address_number'])) {
                 if (is_numeric($data['address_number'])) {
                     $data['address_number'] = (int) $data['address_number'];
@@ -123,6 +124,89 @@ class StoresController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'No se pudo crear la tienda -[C-001]',
+                'errors' => [
+                    'error' => 'Internal error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    public function update(Request $request, $storeId)
+    {
+        try {
+            $store = Stores::where('id', $storeId)
+                ->orWhere('uuid', $storeId)
+                ->first();
+
+            if (!$store) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Comercio no encontrado',
+                    'errors' => [
+                        'error' => 'Not Found',
+                        'statusCode' => 404
+                    ]
+                ], 404);
+            }
+
+            $user = $request->user();
+            if (!$user || !$user->canEditStore($store)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permisos para modificar este comercio de otro colaborador o administrador',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403
+                    ]
+                ], 403);
+            }
+
+            $validated = $request->validate([
+                'name' => 'sometimes|required|string|max:255',
+                'identification_number' => 'nullable|string|max:20',
+                'cp' => 'nullable|string|max:10',
+                'razon_social' => 'nullable|string|max:255',
+                'country_id' => 'sometimes|required|exists:countries,id',
+                'state_id' => 'sometimes|required|exists:states,id',
+                'location_id' => 'sometimes|required|exists:locations,id',
+                'address' => 'nullable|string|max:255',
+                'address_number' => 'nullable|string|max:255',
+                'is_subsidiary' => 'sometimes|boolean'
+            ]);
+
+            $data = $validated;
+            if (array_key_exists('address_number', $data) && $data['address_number'] !== null) {
+                if (is_numeric($data['address_number'])) {
+                    $data['address_number'] = (int) $data['address_number'];
+                } else {
+                    $numericOnly = preg_replace('/\D/', '', $data['address_number']);
+                    $data['address_number'] = !empty($numericOnly) ? (int) $numericOnly : null;
+                }
+            }
+
+            $store->update($data);
+            $store->refresh();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tienda actualizada exitosamente',
+                'store' => $store,
+                'data' => $store
+            ], 200);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación al actualizar comercio',
+                'errors' => $ve->errors()
+            ], 422);
+        } catch (\Throwable $th) {
+            Log::error('Update Store error: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo actualizar la tienda -[C-002]',
                 'errors' => [
                     'error' => 'Internal error',
                     'statusCode' => 500
