@@ -40,8 +40,10 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('user')->grou
 //PRODUCTS MANAGMENT
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->group(function () {
     Route::get('/', [ProductsController::class, 'search'])->name('api.products.search');
+    Route::get('/sync', [ProductsController::class, 'sync'])->name('api.products.sync');
     Route::post('/', [ProductsController::class, 'store'])->name('api.products.store');
     Route::match(['put', 'patch'], '/{product_id}', [ProductsController::class, 'update'])->name('api.products.update');
+    Route::patch('/{product_id}/review', [ProductsController::class, 'review'])->name('api.products.review');
 });
 
 

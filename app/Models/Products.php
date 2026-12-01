@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Products extends Model
 {
+    public const REVIEW_APPROVED = 'approved';
+    public const REVIEW_PENDING = 'pending';
+    public const REVIEW_REJECTED = 'rejected';
+
     protected $fillable = [
         'name',
         'ean_code',
@@ -16,16 +20,36 @@ class Products extends Model
         'caracteristics',
         'weight',
         'um',
-        'deleted'
+        'deleted',
+        'review_status',
+        'reviewed_by',
+        'reviewed_at',
     ];
 
     protected $hidden = [
-        'deleted', 'created_at', 'updated_at'
+        'deleted',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'reviewed_at' => 'datetime',
+        ];
+    }
 
     public function creator()
     {
         return $this->belongsTo(User::class, 'user_creator_id');
+    }
+
+    public function reviewer()
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function scopeApproved($query)
+    {
+        return $query->where('deleted', 0)->where('review_status', self::REVIEW_APPROVED);
     }
 
     public static function getAllPaginate(Array $options)

@@ -8,6 +8,8 @@ use App\Models\ProductsPricesStores;
 use App\Http\Resources\ProductResource;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
+use App\Http\Requests\ReviewProductRequest;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\JsonResponse;
@@ -25,11 +27,53 @@ class ProductsController extends Controller
         try {
             $search = $request->query('search');
             $storeIdInput = $request->query('store_id');
+            $includePending = filter_var($request->query('include_pending', false), FILTER_VALIDATE_BOOLEAN);
+            $reviewStatusFilter = $request->query('review_status');
+            $user = $request->user();
 
-            // Find products matching the search query
-            $products = !empty($search) 
-                ? Products::getFirstSearch($search) 
-                : Products::where(['deleted' => 0])->limit(50)->get();
+            $query = Products::query()->where('deleted', 0);
+
+            if ($includePending || !empty($reviewStatusFilter)) {
+                if ($user && $user->isAdmin()) {
+                    if (!empty($reviewStatusFilter) && in_array($reviewStatusFilter, [
+                        Products::REVIEW_APPROVED,
+                        Products::REVIEW_PENDING,
+                        Products::REVIEW_REJECTED,
+                    ], true)) {
+                        $query->where('review_status', $reviewStatusFilter);
+                    }
+                } elseif ($user && $user->isCollaborator()) {
+                    $query->where(function ($q) use ($user) {
+                        $q->where('review_status', Products::REVIEW_APPROVED)
+                            ->orWhere('user_creator_id', $user->id);
+                    });
+                    if (!empty($reviewStatusFilter) && in_array($reviewStatusFilter, [
+                        Products::REVIEW_APPROVED,
+                        Products::REVIEW_PENDING,
+                        Products::REVIEW_REJECTED,
+                    ], true)) {
+                        $query->where('review_status', $reviewStatusFilter);
+                    }
+                } else {
+                    $query->where('review_status', Products::REVIEW_APPROVED);
+                }
+            } else {
+                $query->where('review_status', Products::REVIEW_APPROVED);
+            }
+
+            if (!empty($search)) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('ean_code', 'like', '%' . $search . '%');
+                });
+            }
+
+            if ($includePending) {
+                $query->orderByRaw("CASE WHEN review_status = 'pending' THEN 0 ELSE 1 END")
+                    ->orderBy('id', 'desc');
+            }
+
+            $products = $query->limit(50)->get();
 
             // Resolve store to get primary key ID (bigInteger) if store_id was provided
             $storeId = null;
@@ -108,6 +152,16 @@ class ProductsController extends Controller
             $data['user_creator_id'] = $user->id;
             $data['deleted'] = 0;
 
+            if ($user->isAdmin()) {
+                $data['review_status'] = Products::REVIEW_APPROVED;
+                $data['reviewed_by'] = $user->id;
+                $data['reviewed_at'] = now();
+            } else {
+                $data['review_status'] = Products::REVIEW_PENDING;
+                $data['reviewed_by'] = null;
+                $data['reviewed_at'] = null;
+            }
+
             $product = Products::create($data);
 
             return response()->json([
@@ -181,6 +235,142 @@ class ProductsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al actualizar producto',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Review (approve or reject) a product (Admin only).
+     *
+     * @param ReviewProductRequest $request
+     * @param int|string $productId
+     * @return JsonResponse
+     */
+    public function review(ReviewProductRequest $request, $productId): JsonResponse
+    {
+        try {
+            $product = Products::where('deleted', 0)->find($productId);
+
+            if (!$product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Producto no encontrado',
+                    'errors' => [
+                        'error' => 'Not Found',
+                        'statusCode' => 404
+                    ]
+                ], 404);
+            }
+
+            $validated = $request->validated();
+            $product->review_status = $validated['review_status'];
+            $product->reviewed_by = $request->user()->id;
+            $product->reviewed_at = now();
+            $product->updated_at = now();
+            $product->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => $validated['review_status'] === Products::REVIEW_APPROVED
+                    ? 'Producto aprobado exitosamente'
+                    : 'Producto rechazado exitosamente',
+                'data' => new ProductResource($product->fresh())
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error reviewing product: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al revisar producto',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Paginated full and incremental delta synchronization of approved products for mobile devices.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function sync(Request $request): JsonResponse
+    {
+        try {
+            $serverTime = now()->toIso8601String();
+            $perPage = min(max((int) $request->query('per_page', 1000), 1), 2000);
+            $page = max((int) $request->query('page', 1), 1);
+            $sinceInput = $request->query('since');
+
+            $since = null;
+            if (!empty($sinceInput)) {
+                try {
+                    $since = Carbon::parse($sinceInput);
+                } catch (\Throwable $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El parámetro since no es una fecha ISO-8601 válida',
+                        'errors' => [
+                            'since' => ['Formato de fecha inválido']
+                        ]
+                    ], 422);
+                }
+            }
+
+            $query = Products::query()
+                ->where('deleted', 0)
+                ->where('review_status', Products::REVIEW_APPROVED)
+                ->orderBy('id', 'asc');
+
+            if ($since !== null) {
+                $query->where('updated_at', '>', $since);
+            }
+
+            $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+
+            $removedIds = [];
+            if ($since !== null && $page === 1) {
+                $removedIds = Products::query()
+                    ->where('updated_at', '>', $since)
+                    ->where(function ($q) {
+                        $q->where('deleted', '!=', 0)
+                            ->orWhere('review_status', '!=', Products::REVIEW_APPROVED);
+                    })
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values()
+                    ->toArray();
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Sincronización de catálogo obtenida exitosamente',
+                'data' => ProductResource::collection($paginator->items()),
+                'removed_ids' => $removedIds,
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'server_time' => $serverTime,
+                ],
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error syncing products catalog: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al sincronizar catálogo de productos',
                 'errors' => [
                     'error' => 'Internal Server Error',
                     'statusCode' => 500

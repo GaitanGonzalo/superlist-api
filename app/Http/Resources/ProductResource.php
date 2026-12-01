@@ -25,6 +25,10 @@ class ProductResource extends JsonResource
             'caracteristics' => $this->caracteristics,
             'weight' => (int)$this->weight,
             'um' => $this->um,
+            'review_status' => $this->review_status ?? 'approved',
+            'reviewed_by' => $this->reviewed_by ? (int)$this->reviewed_by : null,
+            'reviewed_at' => $this->reviewed_at ? $this->reviewed_at->toIso8601String() : null,
+            'updated_at' => $this->updated_at ? $this->updated_at->toIso8601String() : null,
             // Appends latest_price if it was dynamically loaded
             'latest_price' => $this->when(isset($this->latest_price), function () {
                 return $this->latest_price !== null ? (float)$this->latest_price : null;
