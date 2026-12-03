@@ -8,6 +8,7 @@ use App\Http\Requests\RequestLogin;
 use App\Models\User;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\JWTException;
 
@@ -75,9 +76,19 @@ class AuthController extends Controller
         } catch (\Tymon\JWTAuth\Exceptions\TokenExpiredException $e) {
             return response()->json(['error' => 'Refresh TTL Expired', 'message' => 'Token cannot be refreshed anymore'], 401);
         } catch (JWTException $e) {
-            return response()->json(['error' => 'Could not refresh token', 'message' => $e->getMessage()], 401);
+            Log::warning('JWT refresh failed: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'error' => 'Could not refresh token',
+                'message' => 'No se pudo renovar el token de autenticación',
+            ], 401);
         } catch (\Throwable $th) {
-            return response()->json(['error' => 'Could not refresh token', 'message' => $th->getMessage()], 500);
+            Log::error('Unexpected error during token refresh: ' . $th->getMessage());
+            return response()->json([
+                'success' => false,
+                'error' => 'Could not refresh token',
+                'message' => 'Error interno al renovar la sesión',
+            ], 500);
         }
     }
 

@@ -81,6 +81,20 @@ jobs:
 
             COMPOSER_BIN=$(which /usr/local/bin/composer 2>/dev/null || which composer 2>/dev/null || echo "composer")
 
+            # Enforce safe production settings before caching config
+            if [ -f .env ]; then
+              if grep -q "^APP_ENV=" .env; then
+                sed -i 's/^APP_ENV=.*/APP_ENV=production/' .env
+              else
+                echo "APP_ENV=production" >> .env
+              fi
+              if grep -q "^APP_DEBUG=" .env; then
+                sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' .env
+              else
+                echo "APP_DEBUG=false" >> .env
+              fi
+            fi
+
             $PHP_BIN $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction
             $PHP_BIN artisan migrate --force
             $PHP_BIN artisan storage:link || true

@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriesController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\ProductsPricesStoresController;
 use App\Http\Controllers\RubrosController;
@@ -15,9 +16,7 @@ use App\Http\Controllers\StatesController;
 use App\Http\Controllers\ShoppingListController;
 use App\Http\Controllers\ShoppingListItemController;
 
-Route::get('/status', function () {
-    return response()->json(['status' => 'OK', 'version' => '1.0.0', 'proyecto' => 'Super List App - api']);
-})->name('api.status');
+Route::get('/status', HealthController::class)->name('api.status');
 
 Route::post('login', [AuthController::class, 'login'])->name('api.login');
 Route::post('register', [UserController::class, 'store'])->name('api.register');
@@ -37,7 +36,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->group(function () {
 //USER MANAGMENT
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('user')->group(function () {
     Route::get('/profile', [UserController::class, 'view'])->name('api.user.profile');
-    Route::patch('/update', [UserController::class, 'update'])->name('api.user.profile');
+    Route::patch('/update', [UserController::class, 'update'])->name('api.user.update');
 });
 
 //PRODUCTS MANAGMENT
