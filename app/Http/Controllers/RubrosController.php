@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Rubro;
+use App\Support\TextNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +56,10 @@ class RubrosController extends Controller
                 ], 403);
             }
 
+            if ($request->has('name') && is_string($request->input('name'))) {
+                $request->merge(['name' => TextNormalizer::upper($request->input('name'))]);
+            }
+
             $validated = $request->validate([
                 'category_id' => 'required|integer|exists:categories,id',
                 'name' => [
@@ -67,7 +72,7 @@ class RubrosController extends Controller
 
             $rubro = Rubro::create([
                 'category_id' => (int) $validated['category_id'],
-                'name' => trim($validated['name']),
+                'name' => TextNormalizer::upper($validated['name']),
                 'user_creator_id' => $user->id,
                 'deleted' => 0,
             ]);
@@ -124,6 +129,10 @@ class RubrosController extends Controller
 
             $targetCategoryId = $request->input('category_id', $rubro->category_id);
 
+            if ($request->has('name') && is_string($request->input('name'))) {
+                $request->merge(['name' => TextNormalizer::upper($request->input('name'))]);
+            }
+
             $validated = $request->validate([
                 'category_id' => 'sometimes|required|integer|exists:categories,id',
                 'name' => [
@@ -138,7 +147,7 @@ class RubrosController extends Controller
             ]);
 
             if (isset($validated['name'])) {
-                $validated['name'] = trim($validated['name']);
+                $validated['name'] = TextNormalizer::upper($validated['name']);
             }
 
             $rubro->update($validated);

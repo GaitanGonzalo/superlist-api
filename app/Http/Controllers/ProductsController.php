@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Products;
 use App\Models\Stores;
 use App\Models\ProductsPricesStores;
+use App\Support\TextNormalizer;
 use App\Http\Resources\ProductResource;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
@@ -148,7 +149,7 @@ class ProductsController extends Controller
                 ], 403);
             }
 
-            $data = $request->validated();
+            $data = TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']);
             $data['user_creator_id'] = $user->id;
             $data['deleted'] = 0;
 
@@ -220,7 +221,7 @@ class ProductsController extends Controller
                 ], 403);
             }
 
-            $product->update($request->validated());
+            $product->update(TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']));
 
             return response()->json([
                 'success' => true,

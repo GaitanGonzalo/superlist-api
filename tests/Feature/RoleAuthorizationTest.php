@@ -114,7 +114,7 @@ class RoleAuthorizationTest extends TestCase
                 'success' => true,
                 'message' => 'Producto actualizado exitosamente',
             ])
-            ->assertJsonPath('data.name', 'Leche Entera 1L Editada por Admin')
+            ->assertJsonPath('data.name', 'LECHE ENTERA 1L EDITADA POR ADMIN')
             ->assertJsonPath('data.user_creator_id', $collab->id);
     }
 
@@ -144,7 +144,7 @@ class RoleAuthorizationTest extends TestCase
                 'name' => 'Fideos 500g Actualizado',
             ]);
         $resOwn->assertStatus(200)
-            ->assertJsonPath('data.name', 'Fideos 500g Actualizado');
+            ->assertJsonPath('data.name', 'FIDEOS 500G ACTUALIZADO');
 
         // Collab 2 tries to edit Collab 1's product -> 403
         $resOtherCollab = $this->withHeaders($this->getAuthHeaderForUser($collab2))
@@ -212,7 +212,7 @@ class RoleAuthorizationTest extends TestCase
                 'name' => 'Kiosco del Barrio Renovado',
             ]);
         $editOwnStd->assertStatus(200)
-            ->assertJsonPath('data.name', 'Kiosco del Barrio Renovado');
+            ->assertJsonPath('data.name', 'KIOSCO DEL BARRIO RENOVADO');
 
         // Collab 1 creates a store
         $collabStoreRes = $this->withHeaders($this->getAuthHeaderForUser($collab1))
@@ -229,7 +229,7 @@ class RoleAuthorizationTest extends TestCase
         $this->withHeaders($this->getAuthHeaderForUser($collab1))
             ->putJson("/api/stores/{$collabStoreId}", ['name' => 'Supermercado Collab 1 V2'])
             ->assertStatus(200)
-            ->assertJsonPath('data.name', 'Supermercado Collab 1 V2');
+            ->assertJsonPath('data.name', 'SUPERMERCADO COLLAB 1 V2');
 
         // Collab 2 tries to edit Collab 1's store -> 403
         $this->withHeaders($this->getAuthHeaderForUser($collab2))
@@ -247,7 +247,7 @@ class RoleAuthorizationTest extends TestCase
         $this->withHeaders($this->getAuthHeaderForUser($admin))
             ->putJson("/api/stores/{$collabStoreId}", ['name' => 'Editado por Admin'])
             ->assertStatus(200)
-            ->assertJsonPath('data.name', 'Editado por Admin');
+            ->assertJsonPath('data.name', 'EDITADO POR ADMIN');
     }
 
     public function test_product_search_exposes_user_creator_id(): void

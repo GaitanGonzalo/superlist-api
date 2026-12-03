@@ -55,10 +55,10 @@ class StoresTest extends TestCase
         $responseData = $response->json();
         $createdStore = $responseData['store'] ?? $responseData['data'];
         $this->assertNotEmpty($createdStore['uuid']);
-        $this->assertEquals('Supermercado Central', $createdStore['name']);
+        $this->assertEquals('SUPERMERCADO CENTRAL', $createdStore['name']);
 
         $this->assertDatabaseHas('stores', [
-            'name' => 'Supermercado Central',
+            'name' => 'SUPERMERCADO CENTRAL',
             'uuid' => $createdStore['uuid'],
             'location_id' => $location->id,
             'address_number' => 3200,
@@ -109,7 +109,7 @@ class StoresTest extends TestCase
 
         $response->assertStatus(201);
         $this->assertDatabaseHas('stores', [
-            'name' => 'Almacen Don Pepe',
+            'name' => 'ALMACEN DON PEPE',
             'address_number' => 742,
         ]);
     }

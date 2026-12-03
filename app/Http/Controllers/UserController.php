@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
 use App\Models\User;
+use App\Support\TextNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +28,7 @@ class UserController extends Controller
     public function store(UserStoreRequest $request)
     {
         try {
-            $user = $request->all();
+            $user = TextNormalizer::upperKeys($request->all(), ['name', 'last_name', 'address', 'cp']);
             $user['password'] = bcrypt($user['password']);
             $newUser = User::create($user);
 
@@ -49,7 +50,10 @@ class UserController extends Controller
     public function update(UserUpdateRequest $request)
     {
         try {
-            $data = $request->except(['role_id', 'deleted', 'id']);
+            $data = TextNormalizer::upperKeys(
+                $request->except(['role_id', 'deleted', 'id']),
+                ['name', 'last_name', 'address', 'cp']
+            );
             $user = $request->user();
             $user->update($data);
 

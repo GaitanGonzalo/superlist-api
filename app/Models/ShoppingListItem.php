@@ -26,4 +26,8 @@ class ShoppingListItem extends Model
         return $this->belongsTo(ShoppingList::class);
     }
 
+    public function product()
+    {
+        return $this->belongsTo(Products::class, 'product_id');
+    }
 }

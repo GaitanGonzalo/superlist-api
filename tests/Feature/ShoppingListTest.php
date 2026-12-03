@@ -91,7 +91,7 @@ class ShoppingListTest extends TestCase
         // Check shopping list was saved to database
         $this->assertDatabaseHas('shopping_lists', [
             'user_id' => $user->id,
-            'store_name' => 'Supermercado Test',
+            'store_name' => 'SUPERMERCADO TEST',
         ]);
 
         $list = ShoppingList::where('user_id', $user->id)->first();
@@ -135,7 +135,7 @@ class ShoppingListTest extends TestCase
 
         $response->assertStatus(201);
         $response->assertJsonPath('success', true);
-        $response->assertJsonPath('data.store_name', 'Sin comercio definido');
+        $response->assertJsonPath('data.store_name', 'SIN COMERCIO DEFINIDO');
         $response->assertJsonPath('data.total_spent', 0);
         $response->assertJsonPath('data.actual_total', 0);
         $response->assertJsonPath('data.user_id', $user->id);
@@ -143,7 +143,7 @@ class ShoppingListTest extends TestCase
         // Check shopping list was saved to database
         $this->assertDatabaseHas('shopping_lists', [
             'user_id' => $user->id,
-            'store_name' => 'Sin comercio definido',
+            'store_name' => 'SIN COMERCIO DEFINIDO',
             'store_id' => null,
             'total_spent' => 0.00,
             'actual_total' => 0.00,
@@ -483,12 +483,12 @@ class ShoppingListTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonPath('success', true);
-        $response->assertJsonPath('data.name', 'Updated Name');
+        $response->assertJsonPath('data.name', 'UPDATED NAME');
 
         // Check update in database
         $this->assertDatabaseHas('shopping_list_items', [
             'id' => $item->id,
-            'name' => 'Updated Name',
+            'name' => 'UPDATED NAME',
             'price' => 150.00,
             'quantity' => 2,
             'is_purchased' => 1,
@@ -578,7 +578,7 @@ class ShoppingListTest extends TestCase
         // Verify item was created with null product_id
         $this->assertDatabaseHas('shopping_list_items', [
             'product_id' => null,
-            'name' => 'Verduras Varias de Huerta',
+            'name' => 'VERDURAS VARIAS DE HUERTA',
             'price' => 200.00,
         ]);
 

@@ -5,6 +5,7 @@ namespace App\Actions\ShoppingListItem;
 use App\Actions\Price\RegisterPriceAction;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
+use App\Support\TextNormalizer;
 use Illuminate\Support\Facades\DB;
 
 class CreateListItemAction
@@ -31,7 +32,7 @@ class CreateListItemAction
                 'shopping_list_id' => $shoppingList->id,
                 'uuid' => !empty($data['uuid']) ? $data['uuid'] : (string) \Illuminate\Support\Str::uuid(),
                 'product_id' => $data['product_id'] ?? null,
-                'name' => $data['name'],
+                'name' => TextNormalizer::upper((string) $data['name']),
                 'quantity' => $data['quantity'],
                 'price' => $data['price'],
                 'is_purchased' => !empty($data['is_purchased']) ? 1 : 0,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Subrubro;
+use App\Support\TextNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -59,6 +60,10 @@ class SubrubrosController extends Controller
                 ], 403);
             }
 
+            if ($request->has('name') && is_string($request->input('name'))) {
+                $request->merge(['name' => TextNormalizer::upper($request->input('name'))]);
+            }
+
             $validated = $request->validate([
                 'rubro_id' => 'required|integer|exists:rubros,id',
                 'name' => [
@@ -71,7 +76,7 @@ class SubrubrosController extends Controller
 
             $subrubro = Subrubro::create([
                 'rubro_id' => (int) $validated['rubro_id'],
-                'name' => trim($validated['name']),
+                'name' => TextNormalizer::upper($validated['name']),
                 'user_creator_id' => $user->id,
                 'deleted' => 0,
             ]);
@@ -128,6 +133,10 @@ class SubrubrosController extends Controller
 
             $targetRubroId = $request->input('rubro_id', $subrubro->rubro_id);
 
+            if ($request->has('name') && is_string($request->input('name'))) {
+                $request->merge(['name' => TextNormalizer::upper($request->input('name'))]);
+            }
+
             $validated = $request->validate([
                 'rubro_id' => 'sometimes|required|integer|exists:rubros,id',
                 'name' => [
@@ -142,7 +151,7 @@ class SubrubrosController extends Controller
             ]);
 
             if (isset($validated['name'])) {
-                $validated['name'] = trim($validated['name']);
+                $validated['name'] = TextNormalizer::upper($validated['name']);
             }
 
             $subrubro->update($validated);

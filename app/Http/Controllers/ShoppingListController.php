@@ -23,13 +23,23 @@ class ShoppingListController extends Controller
         try {
             $userId = $request->user()->id;
 
+            $perPage = (int) $request->query('per_page', 50);
+            $perPage = max(1, min($perPage, 100));
+
             $lists = ShoppingList::where('user_id', $userId)
-                ->where('deleted', 0)
-                ->with(['items' => function ($query) {
-                    $query->where('deleted', 0);
-                }])
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
+                ->with([
+                    'store:id,name,address',
+                    'items' => function ($query) {
+                        $query->where(function ($q) {
+                            $q->where('deleted', 0)->orWhereNull('deleted');
+                        })->with('product:id,name');
+                    },
+                ])
                 ->orderBy('created_at', 'desc')
-                ->paginate(15);
+                ->paginate($perPage);
 
             return response()->json([
                 'success' => true,
@@ -65,10 +75,15 @@ class ShoppingListController extends Controller
             $userId = $request->user()->id;
             $shoppingList = $action->execute($userId, $request->validated());
 
-            // Load items relationship to return it in resource
-            $shoppingList->load(['items' => function ($query) {
-                $query->where('deleted', 0);
-            }]);
+            // Load store and items relationships to return in resource
+            $shoppingList->load([
+                'store:id,name,address',
+                'items' => function ($query) {
+                    $query->where(function ($q) {
+                        $q->where('deleted', 0)->orWhereNull('deleted');
+                    })->with('product:id,name');
+                },
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -103,10 +118,17 @@ class ShoppingListController extends Controller
             $userId = $request->user()->id;
 
             $shoppingList = ShoppingList::where('user_id', $userId)
-                ->where('deleted', 0)
-                ->with(['items' => function ($query) {
-                    $query->where('deleted', 0);
-                }])
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
+                ->with([
+                    'store:id,name,address',
+                    'items' => function ($query) {
+                        $query->where(function ($q) {
+                            $q->where('deleted', 0)->orWhereNull('deleted');
+                        })->with('product:id,name');
+                    },
+                ])
                 ->where(function ($query) use ($listId) {
                     $query->where('id', $listId)
                         ->orWhere('uuid', $listId);
@@ -155,7 +177,9 @@ class ShoppingListController extends Controller
             $userId = $request->user()->id;
 
             $shoppingList = ShoppingList::where('user_id', $userId)
-                ->where('deleted', 0)
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
                 ->where(function ($query) use ($listId) {
                     $query->where('id', $listId)
                         ->orWhere('uuid', $listId);

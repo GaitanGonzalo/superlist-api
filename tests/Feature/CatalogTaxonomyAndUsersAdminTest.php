@@ -32,7 +32,7 @@ class CatalogTaxonomyAndUsersAdminTest extends TestCase
         $catRes = $this->withHeaders($headers)
             ->postJson('/api/categories', ['name' => 'Almacén']);
         $catRes->assertStatus(201)
-            ->assertJsonPath('data.name', 'Almacén')
+            ->assertJsonPath('data.name', 'ALMACÉN')
             ->assertJsonPath('data.user_creator_id', $admin->id);
         $categoryId = $catRes->json('data.id');
 
@@ -44,7 +44,7 @@ class CatalogTaxonomyAndUsersAdminTest extends TestCase
             ]);
         $rubroRes->assertStatus(201)
             ->assertJsonPath('data.category_id', $categoryId)
-            ->assertJsonPath('data.name', 'Pastas Secas');
+            ->assertJsonPath('data.name', 'PASTAS SECAS');
         $rubroId = $rubroRes->json('data.id');
 
         // 3. Create Subrubro under Rubro
@@ -55,7 +55,7 @@ class CatalogTaxonomyAndUsersAdminTest extends TestCase
             ]);
         $subrubroRes->assertStatus(201)
             ->assertJsonPath('data.rubro_id', $rubroId)
-            ->assertJsonPath('data.name', 'Fideos Tallarines');
+            ->assertJsonPath('data.name', 'FIDEOS TALLARINES');
         $subrubroId = $subrubroRes->json('data.id');
 
         // 4. Query cascading GET endpoints
@@ -133,7 +133,7 @@ class CatalogTaxonomyAndUsersAdminTest extends TestCase
         $this->withHeaders($this->getAuthHeaderForUser($admin))
             ->putJson("/api/categories/{$cat['id']}", ['name' => 'Bebidas Admin'])
             ->assertStatus(200)
-            ->assertJsonPath('data.name', 'Bebidas Admin');
+            ->assertJsonPath('data.name', 'BEBIDAS ADMIN');
         $this->withHeaders($this->getAuthHeaderForUser($admin))
             ->putJson("/api/rubros/{$rubro['id']}", ['name' => 'Gaseosas Admin'])
             ->assertStatus(200);

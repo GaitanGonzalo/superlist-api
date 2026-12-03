@@ -27,4 +27,9 @@ class ShoppingList extends Model
     {
         return $this->hasMany(ShoppingListItem::class);
     }
+
+    public function store()
+    {
+        return $this->belongsTo(Stores::class, 'store_id');
+    }
 }

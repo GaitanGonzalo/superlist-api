@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Stores;
+use App\Support\TextNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -92,7 +93,7 @@ class StoresController extends Controller
                 'is_subsidiary' => 'required|boolean'
             ]);
 
-            $data = $validated;
+            $data = TextNormalizer::upperKeys($validated, ['name', 'razon_social', 'address', 'cp']);
             $data['user_creator_id'] = $request->user()->id;
             if (isset($data['address_number'])) {
                 if (is_numeric($data['address_number'])) {
@@ -175,7 +176,7 @@ class StoresController extends Controller
                 'is_subsidiary' => 'sometimes|boolean'
             ]);
 
-            $data = $validated;
+            $data = TextNormalizer::upperKeys($validated, ['name', 'razon_social', 'address', 'cp']);
             if (array_key_exists('address_number', $data) && $data['address_number'] !== null) {
                 if (is_numeric($data['address_number'])) {
                     $data['address_number'] = (int) $data['address_number'];

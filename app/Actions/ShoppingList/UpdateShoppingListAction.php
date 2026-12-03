@@ -6,6 +6,7 @@ use App\Actions\Price\RegisterPriceAction;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
 use App\Models\Stores;
+use App\Support\TextNormalizer;
 use Illuminate\Support\Facades\DB;
 
 class UpdateShoppingListAction
@@ -43,10 +44,12 @@ class UpdateShoppingListAction
             // Update Shopping List Details
             $shoppingList->update([
                 'store_id' => $storeId,
-                'store_name' => array_key_exists('store_name', $data) 
-                    ? (!empty($data['store_name']) ? $data['store_name'] : 'Sin comercio definido') 
+                'store_name' => array_key_exists('store_name', $data)
+                    ? (!empty($data['store_name']) ? TextNormalizer::upper($data['store_name']) : 'SIN COMERCIO DEFINIDO')
                     : $shoppingList->store_name,
-                'store_address' => array_key_exists('store_address', $data) ? $data['store_address'] : $shoppingList->store_address,
+                'store_address' => array_key_exists('store_address', $data)
+                    ? TextNormalizer::upper($data['store_address'])
+                    : $shoppingList->store_address,
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : $shoppingList->is_finished,
                 'finished_at' => $data['finished_at'] ?? $shoppingList->finished_at,
                 'total_spent' => $data['total_spent'] ?? $shoppingList->total_spent,
@@ -73,7 +76,7 @@ class UpdateShoppingListAction
                     $item = $existingItems->get($uuid);
                     $item->update([
                         'product_id' => $itemData['product_id'] ?? null,
-                        'name' => $itemData['name'],
+                        'name' => TextNormalizer::upper((string) $itemData['name']),
                         'quantity' => $itemData['quantity'],
                         'price' => $itemData['price'],
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
@@ -85,7 +88,7 @@ class UpdateShoppingListAction
                         'shopping_list_id' => $shoppingList->id,
                         'uuid' => $uuid,
                         'product_id' => $itemData['product_id'] ?? null,
-                        'name' => $itemData['name'],
+                        'name' => TextNormalizer::upper((string) $itemData['name']),
                         'quantity' => $itemData['quantity'],
                         'price' => $itemData['price'],
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
@@ -110,10 +113,15 @@ class UpdateShoppingListAction
                 }
             }
 
-            // Reload items relation
-            $shoppingList->load(['items' => function ($query) {
-                $query->where('deleted', 0);
-            }]);
+            // Reload store and items relations
+            $shoppingList->load([
+                'store:id,name,address',
+                'items' => function ($query) {
+                    $query->where(function ($q) {
+                        $q->where('deleted', 0)->orWhereNull('deleted');
+                    })->with('product:id,name');
+                },
+            ]);
 
             return $shoppingList;
         });

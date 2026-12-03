@@ -6,6 +6,7 @@ use App\Actions\Price\RegisterPriceAction;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
 use App\Models\Stores;
+use App\Support\TextNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -43,8 +44,12 @@ class CreateShoppingListAction
                 'user_id' => $userId,
                 'uuid' => !empty($data['uuid']) ? $data['uuid'] : (string) Str::uuid(),
                 'store_id' => $storeId,
-                'store_name' => !empty($data['store_name']) ? $data['store_name'] : 'Sin comercio definido',
-                'store_address' => $data['store_address'] ?? null,
+                'store_name' => !empty($data['store_name'])
+                    ? TextNormalizer::upper($data['store_name'])
+                    : 'SIN COMERCIO DEFINIDO',
+                'store_address' => isset($data['store_address'])
+                    ? TextNormalizer::upper($data['store_address'])
+                    : null,
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : 0,
                 'finished_at' => $data['finished_at'] ?? null,
                 'total_spent' => $data['total_spent'] ?? 0.00,
@@ -63,7 +68,7 @@ class CreateShoppingListAction
                         'shopping_list_id' => $shoppingList->id,
                         'uuid' => !empty($item['uuid']) ? $item['uuid'] : (string) Str::uuid(),
                         'product_id' => $item['product_id'] ?? null,
-                        'name' => $item['name'],
+                        'name' => TextNormalizer::upper((string) $item['name']),
                         'quantity' => $item['quantity'],
                         'price' => $item['price'],
                         'is_purchased' => !empty($item['is_purchased']) ? 1 : 0,

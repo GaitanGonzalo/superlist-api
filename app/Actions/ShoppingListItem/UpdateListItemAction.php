@@ -5,6 +5,7 @@ namespace App\Actions\ShoppingListItem;
 use App\Actions\Price\RegisterPriceAction;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
+use App\Support\TextNormalizer;
 use Illuminate\Support\Facades\DB;
 
 class UpdateListItemAction
@@ -30,7 +31,7 @@ class UpdateListItemAction
         return DB::transaction(function () use ($userId, $shoppingList, $item, $data) {
             $item->update([
                 'product_id' => $data['product_id'] ?? $item->product_id,
-                'name' => $data['name'] ?? $item->name,
+                'name' => isset($data['name']) ? TextNormalizer::upper((string) $data['name']) : $item->name,
                 'quantity' => $data['quantity'] ?? $item->quantity,
                 'price' => $data['price'] ?? $item->price,
                 'is_purchased' => isset($data['is_purchased']) ? ($data['is_purchased'] ? 1 : 0) : $item->is_purchased,

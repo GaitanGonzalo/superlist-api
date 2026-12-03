@@ -43,11 +43,11 @@ class ProductAdminTest extends TestCase
                 'success' => true,
                 'message' => 'Producto creado exitosamente',
             ])
-            ->assertJsonPath('data.name', 'Arroz Integral 1kg')
+            ->assertJsonPath('data.name', 'ARROZ INTEGRAL 1KG')
             ->assertJsonPath('data.ean_code', '7791234567890');
 
         $this->assertDatabaseHas('products', [
-            'name' => 'Arroz Integral 1kg',
+            'name' => 'ARROZ INTEGRAL 1KG',
             'ean_code' => '7791234567890',
             'user_creator_id' => $admin->id,
             'deleted' => 0,
@@ -76,7 +76,7 @@ class ProductAdminTest extends TestCase
             ]);
 
         $this->assertDatabaseHas('products', [
-            'name' => 'Leche Descremada 1L',
+            'name' => 'LECHE DESCREMADA 1L',
             'ean_code' => '7799876543210',
             'user_creator_id' => $collaborator->id,
         ]);
