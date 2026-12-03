@@ -15,10 +15,11 @@ class UserController extends Controller
     public function view(Request $request)
     {
         $user = $request->user()->load([
-        'country:id,name',
-        'state:id,name',
-        'location:id,name'
-    ]);
+            'country:id,name',
+            'state:id,name',
+            'location:id,name',
+            'role.permissions',
+        ]);
     
         return response()->json($user);
     }
@@ -106,7 +107,7 @@ class UserController extends Controller
 
             $query = User::query()
                 ->where('deleted', 0)
-                ->with(['country:id,name', 'state:id,name', 'location:id,name']);
+                ->with(['country:id,name', 'state:id,name', 'location:id,name', 'role.permissions']);
 
             if ($search = trim((string) $request->query('search', ''))) {
                 $query->where(function ($q) use ($search) {
@@ -173,7 +174,7 @@ class UserController extends Controller
             }
 
             $validated = $request->validate([
-                'role_id' => 'required|integer|in:1,2,3',
+                'role_id' => 'required|integer|exists:roles,id',
             ]);
 
             $targetUser->role_id = (int) $validated['role_id'];
@@ -182,7 +183,7 @@ class UserController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Rol de usuario actualizado exitosamente',
-                'data' => $targetUser->fresh()->load(['country:id,name', 'state:id,name', 'location:id,name']),
+                'data' => $targetUser->fresh()->load(['country:id,name', 'state:id,name', 'location:id,name', 'role.permissions']),
             ], 200);
         } catch (ValidationException $ve) {
             return response()->json([

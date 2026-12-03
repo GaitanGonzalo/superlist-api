@@ -21,7 +21,9 @@ class AuthController extends Controller
                 'message'=>'Invalid credentials',
             ], 400);
         }
-        $user = User::where(['email'=>$credentials['email'], 'deleted'=>0])->first();
+        $user = User::where(['email'=>$credentials['email'], 'deleted'=>0])
+            ->with('role.permissions')
+            ->first();
         if(!$user || !Hash::check($credentials['password'], $user->password)){
             return response()->json([
                 'success'=>false,
@@ -61,6 +63,9 @@ class AuthController extends Controller
             
             // Obtener el usuario asociado al nuevo token
             $user = JWTAuth::setToken($newToken)->toUser();
+            if ($user) {
+                $user->load('role.permissions');
+            }
     
             $response = [
                 'message' => 'Refresh ok - access granted',

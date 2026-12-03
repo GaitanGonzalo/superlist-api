@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\ProductsPricesStoresController;
+use App\Http\Controllers\RolesController;
 use App\Http\Controllers\RubrosController;
 use App\Http\Controllers\StoresController;
 use App\Http\Controllers\SubrubrosController;
@@ -67,10 +68,14 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('subrubros')-
     Route::match(['put', 'patch'], '/{subrubro_id}', [SubrubrosController::class, 'update'])->name('api.subrubros.update');
 });
 
-// ADMIN USERS MANAGEMENT
-Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('admin/users')->group(function () {
-    Route::get('/', [UserController::class, 'indexAdmin'])->name('api.admin.users.index');
-    Route::patch('/{user_id}/role', [UserController::class, 'updateUserRole'])->name('api.admin.users.update_role');
+// ADMIN USERS & ROLES MANAGEMENT
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('admin')->group(function () {
+    Route::get('/users', [UserController::class, 'indexAdmin'])->name('api.admin.users.index');
+    Route::patch('/users/{user_id}/role', [UserController::class, 'updateUserRole'])->name('api.admin.users.update_role');
+
+    Route::get('/roles', [RolesController::class, 'index'])->name('api.admin.roles.index');
+    Route::get('/permissions', [RolesController::class, 'permissions'])->name('api.admin.permissions.index');
+    Route::put('/roles/{role_id}/permissions', [RolesController::class, 'updatePermissions'])->name('api.admin.roles.update_permissions');
 });
 
 
