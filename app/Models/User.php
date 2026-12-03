@@ -113,6 +113,17 @@ class User extends Authenticatable implements JWTSubject
         return false;
     }
 
+    public function canEditTaxonomy(?int $creatorId): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if ($this->isCollaborator()) {
+            return $creatorId !== null && (int) $creatorId === (int) $this->id;
+        }
+        return false;
+    }
+
     public function country(){
         return $this->belongsTo(Countries::class);
     }

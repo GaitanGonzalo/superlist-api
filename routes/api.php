@@ -3,9 +3,12 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\ProductsPricesStoresController;
+use App\Http\Controllers\RubrosController;
 use App\Http\Controllers\StoresController;
+use App\Http\Controllers\SubrubrosController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\CountriesController;
 use App\Http\Controllers\StatesController;
@@ -44,6 +47,31 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->
     Route::post('/', [ProductsController::class, 'store'])->name('api.products.store');
     Route::match(['put', 'patch'], '/{product_id}', [ProductsController::class, 'update'])->name('api.products.update');
     Route::patch('/{product_id}/review', [ProductsController::class, 'review'])->name('api.products.review');
+});
+
+// CATALOG TAXONOMY (Categories -> Rubros -> Subrubros)
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('categories')->group(function () {
+    Route::get('/', [CategoriesController::class, 'index'])->name('api.categories.index');
+    Route::post('/', [CategoriesController::class, 'store'])->name('api.categories.store');
+    Route::match(['put', 'patch'], '/{category_id}', [CategoriesController::class, 'update'])->name('api.categories.update');
+});
+
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('rubros')->group(function () {
+    Route::get('/', [RubrosController::class, 'index'])->name('api.rubros.index');
+    Route::post('/', [RubrosController::class, 'store'])->name('api.rubros.store');
+    Route::match(['put', 'patch'], '/{rubro_id}', [RubrosController::class, 'update'])->name('api.rubros.update');
+});
+
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('subrubros')->group(function () {
+    Route::get('/', [SubrubrosController::class, 'index'])->name('api.subrubros.index');
+    Route::post('/', [SubrubrosController::class, 'store'])->name('api.subrubros.store');
+    Route::match(['put', 'patch'], '/{subrubro_id}', [SubrubrosController::class, 'update'])->name('api.subrubros.update');
+});
+
+// ADMIN USERS MANAGEMENT
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('admin/users')->group(function () {
+    Route::get('/', [UserController::class, 'indexAdmin'])->name('api.admin.users.index');
+    Route::patch('/{user_id}/role', [UserController::class, 'updateUserRole'])->name('api.admin.users.update_role');
 });
 
 

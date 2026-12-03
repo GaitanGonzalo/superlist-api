@@ -17,6 +17,7 @@ class Products extends Model
         'brand_id',
         'products_category_id',
         'rubro_id',
+        'subrubro_id',
         'caracteristics',
         'weight',
         'um',
@@ -45,6 +46,21 @@ class Products extends Model
     public function reviewer()
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class, 'products_category_id');
+    }
+
+    public function rubro()
+    {
+        return $this->belongsTo(Rubro::class, 'rubro_id');
+    }
+
+    public function subrubro()
+    {
+        return $this->belongsTo(Subrubro::class, 'subrubro_id');
     }
 
     public function scopeApproved($query)

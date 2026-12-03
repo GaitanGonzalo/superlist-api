@@ -27,6 +27,7 @@ class StoreProductRequest extends FormRequest
             'brand_id' => 'nullable|integer',
             'products_category_id' => 'nullable|integer',
             'rubro_id' => 'nullable|string|max:255',
+            'subrubro_id' => 'nullable|integer|exists:subrubros,id',
             'caracteristics' => 'nullable|string|max:255',
             'weight' => 'nullable|integer|min:0',
             'um' => 'nullable|string|max:20',
