@@ -44,6 +44,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('user')->grou
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->group(function () {
     Route::get('/', [ProductsController::class, 'search'])->name('api.products.search');
     Route::get('/sync', [ProductsController::class, 'sync'])->name('api.products.sync');
+    Route::post('/quick', [ProductsController::class, 'quickStore'])->name('api.products.quick');
     Route::post('/', [ProductsController::class, 'store'])->name('api.products.store');
     Route::match(['put', 'patch'], '/{product_id}', [ProductsController::class, 'update'])->name('api.products.update');
     Route::patch('/{product_id}/review', [ProductsController::class, 'review'])->name('api.products.review');
@@ -98,6 +99,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('lists')->gro
 // SHOPPING LIST ITEMS (Singular 'list')
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('list')->group(function () {
     Route::post('/{list_id}/item', [ShoppingListItemController::class, 'store'])->name('api.list.item.store');
+    Route::post('/{list_id}/item/{item_id}/promote', [ShoppingListItemController::class, 'promote'])->name('api.list.item.promote');
     Route::match(['put', 'patch'], '/{list_id}/item/{item_id}', [ShoppingListItemController::class, 'update'])->name('api.list.item.update');
     Route::delete('/{list_id}/item/{item_id}', [ShoppingListItemController::class, 'destroy'])->name('api.list.item.destroy');
 });

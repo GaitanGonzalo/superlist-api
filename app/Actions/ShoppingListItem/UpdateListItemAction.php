@@ -29,18 +29,25 @@ class UpdateListItemAction
     public function execute(int $userId, ShoppingList $shoppingList, ShoppingListItem $item, array $data): ShoppingListItem
     {
         return DB::transaction(function () use ($userId, $shoppingList, $item, $data) {
+            $productId = array_key_exists('product_id', $data)
+                ? ((is_numeric($data['product_id']) && (int) $data['product_id'] > 0) ? (int) $data['product_id'] : null)
+                : $item->product_id;
+
             $item->update([
-                'product_id' => $data['product_id'] ?? $item->product_id,
+                'product_id' => $productId,
                 'name' => isset($data['name']) ? TextNormalizer::upper((string) $data['name']) : $item->name,
-                'quantity' => $data['quantity'] ?? $item->quantity,
-                'price' => $data['price'] ?? $item->price,
+                'quantity' => isset($data['quantity']) ? (int) $data['quantity'] : $item->quantity,
+                'price' => array_key_exists('price', $data) && $data['price'] !== null ? (float) $data['price'] : $item->price,
                 'is_purchased' => isset($data['is_purchased']) ? ($data['is_purchased'] ? 1 : 0) : $item->is_purchased,
                 'deleted' => 0, // Reactivate if updated
             ]);
 
             // Register price if list has store_id defined and item is cataloged
             if (!empty($shoppingList->store_id) && !empty($item->product_id)) {
-                $this->registerPriceAction->execute($userId, $shoppingList->store_id, [$data]);
+                $this->registerPriceAction->execute($userId, $shoppingList->store_id, [[
+                    'product_id' => $item->product_id,
+                    'price' => (float) $item->price,
+                ]]);
             }
 
             return $item;

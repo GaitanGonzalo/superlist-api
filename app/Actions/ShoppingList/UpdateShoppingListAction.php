@@ -52,15 +52,17 @@ class UpdateShoppingListAction
                     : $shoppingList->store_address,
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : $shoppingList->is_finished,
                 'finished_at' => $data['finished_at'] ?? $shoppingList->finished_at,
-                'total_spent' => $data['total_spent'] ?? $shoppingList->total_spent,
-                'actual_total' => $data['actual_total'] ?? $shoppingList->actual_total,
+                'total_spent' => (float) ($data['total_spent'] ?? $shoppingList->total_spent ?? 0.00),
+                'actual_total' => (float) ($data['actual_total'] ?? $shoppingList->actual_total ?? 0.00),
             ]);
 
             $productList = $data['product_list'] ?? [];
 
-            // Get existing active items of this list
+            // Get existing active items of this list (tolerating deleted = 0 OR deleted IS NULL)
             $existingItems = ShoppingListItem::where('shopping_list_id', $shoppingList->id)
-                ->where('deleted', 0)
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
                 ->get()
                 ->keyBy('uuid');
 
@@ -68,6 +70,9 @@ class UpdateShoppingListAction
 
             foreach ($productList as $itemData) {
                 $uuid = !empty($itemData['uuid']) ? $itemData['uuid'] : (string) \Illuminate\Support\Str::uuid();
+                $productId = (isset($itemData['product_id']) && is_numeric($itemData['product_id']) && (int) $itemData['product_id'] > 0)
+                    ? (int) $itemData['product_id']
+                    : null;
 
                 $processedUuids[] = $uuid;
 
@@ -75,10 +80,10 @@ class UpdateShoppingListAction
                     // Update existing item
                     $item = $existingItems->get($uuid);
                     $item->update([
-                        'product_id' => $itemData['product_id'] ?? null,
+                        'product_id' => $productId,
                         'name' => TextNormalizer::upper((string) $itemData['name']),
-                        'quantity' => $itemData['quantity'],
-                        'price' => $itemData['price'],
+                        'quantity' => (int) $itemData['quantity'],
+                        'price' => (float) ($itemData['price'] ?? $item->price ?? 0.00),
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0, // Ensure it's active
                     ]);
@@ -87,10 +92,10 @@ class UpdateShoppingListAction
                     ShoppingListItem::create([
                         'shopping_list_id' => $shoppingList->id,
                         'uuid' => $uuid,
-                        'product_id' => $itemData['product_id'] ?? null,
+                        'product_id' => $productId,
                         'name' => TextNormalizer::upper((string) $itemData['name']),
-                        'quantity' => $itemData['quantity'],
-                        'price' => $itemData['price'],
+                        'quantity' => (int) $itemData['quantity'],
+                        'price' => (float) ($itemData['price'] ?? 0.00),
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0,
                     ]);

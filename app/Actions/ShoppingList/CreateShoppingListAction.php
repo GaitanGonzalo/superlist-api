@@ -52,8 +52,8 @@ class CreateShoppingListAction
                     : null,
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : 0,
                 'finished_at' => $data['finished_at'] ?? null,
-                'total_spent' => $data['total_spent'] ?? 0.00,
-                'actual_total' => $data['actual_total'] ?? 0.00,
+                'total_spent' => (float) ($data['total_spent'] ?? 0.00),
+                'actual_total' => (float) ($data['actual_total'] ?? 0.00),
                 'deleted' => 0,
             ]);
 
@@ -64,13 +64,17 @@ class CreateShoppingListAction
                 $itemsToInsert = [];
 
                 foreach ($productList as $item) {
+                    $productId = (isset($item['product_id']) && is_numeric($item['product_id']) && (int) $item['product_id'] > 0)
+                        ? (int) $item['product_id']
+                        : null;
+
                     $itemsToInsert[] = [
                         'shopping_list_id' => $shoppingList->id,
                         'uuid' => !empty($item['uuid']) ? $item['uuid'] : (string) Str::uuid(),
-                        'product_id' => $item['product_id'] ?? null,
+                        'product_id' => $productId,
                         'name' => TextNormalizer::upper((string) $item['name']),
-                        'quantity' => $item['quantity'],
-                        'price' => $item['price'],
+                        'quantity' => (int) $item['quantity'],
+                        'price' => (float) ($item['price'] ?? 0.00),
                         'is_purchased' => !empty($item['is_purchased']) ? 1 : 0,
                         'deleted' => 0,
                         'created_at' => $now,

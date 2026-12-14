@@ -14,6 +14,29 @@ class StoreListItemRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $input = $this->all();
+
+        if (array_key_exists('product_id', $input)) {
+            $pid = $input['product_id'];
+            if ($pid === '' || $pid === null || (is_numeric($pid) && (int) $pid <= 0)) {
+                $input['product_id'] = null;
+            }
+        }
+
+        if ($this->isMethod('post')) {
+            if (!array_key_exists('price', $input) || $input['price'] === null || $input['price'] === '') {
+                $input['price'] = 0.00;
+            }
+            if (!array_key_exists('is_purchased', $input) || $input['is_purchased'] === null) {
+                $input['is_purchased'] = false;
+            }
+        }
+
+        $this->replace($input);
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -26,8 +49,8 @@ class StoreListItemRequest extends FormRequest
             'product_id' => 'nullable|integer|exists:products,id',
             'name' => 'required|string|max:255',
             'quantity' => 'required|integer|min:1',
-            'price' => 'required|numeric|min:0',
-            'is_purchased' => 'required|boolean',
+            'price' => 'nullable|numeric|min:0',
+            'is_purchased' => 'nullable|boolean',
         ];
 
         if ($this->isMethod('patch') || $this->isMethod('put')) {

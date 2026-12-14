@@ -14,6 +14,40 @@ class StoreListRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $input = $this->all();
+
+        if (!array_key_exists('total_spent', $input) || $input['total_spent'] === null || $input['total_spent'] === '') {
+            $input['total_spent'] = 0.00;
+        }
+        if (!array_key_exists('actual_total', $input) || $input['actual_total'] === null || $input['actual_total'] === '') {
+            $input['actual_total'] = 0.00;
+        }
+
+        if (isset($input['product_list']) && is_array($input['product_list'])) {
+            foreach ($input['product_list'] as $idx => $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if (array_key_exists('product_id', $item)) {
+                    $pid = $item['product_id'];
+                    if ($pid === '' || $pid === null || (is_numeric($pid) && (int) $pid <= 0)) {
+                        $input['product_list'][$idx]['product_id'] = null;
+                    }
+                }
+                if (!array_key_exists('price', $item) || $item['price'] === null || $item['price'] === '') {
+                    $input['product_list'][$idx]['price'] = 0.00;
+                }
+                if (!array_key_exists('is_purchased', $item) || $item['is_purchased'] === null) {
+                    $input['product_list'][$idx]['is_purchased'] = false;
+                }
+            }
+        }
+
+        $this->replace($input);
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -35,8 +69,8 @@ class StoreListRequest extends FormRequest
             'product_list.*.product_id' => 'nullable|integer|exists:products,id',
             'product_list.*.name' => 'required|string|max:255',
             'product_list.*.quantity' => 'required|integer|min:1',
-            'product_list.*.price' => 'required|numeric|min:0',
-            'product_list.*.is_purchased' => 'required|boolean',
+            'product_list.*.price' => 'nullable|numeric|min:0',
+            'product_list.*.is_purchased' => 'nullable|boolean',
         ];
     }
 

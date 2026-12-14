@@ -28,20 +28,27 @@ class CreateListItemAction
     public function execute(int $userId, ShoppingList $shoppingList, array $data): ShoppingListItem
     {
         return DB::transaction(function () use ($userId, $shoppingList, $data) {
+            $productId = (isset($data['product_id']) && is_numeric($data['product_id']) && (int) $data['product_id'] > 0)
+                ? (int) $data['product_id']
+                : null;
+
             $item = ShoppingListItem::create([
                 'shopping_list_id' => $shoppingList->id,
                 'uuid' => !empty($data['uuid']) ? $data['uuid'] : (string) \Illuminate\Support\Str::uuid(),
-                'product_id' => $data['product_id'] ?? null,
+                'product_id' => $productId,
                 'name' => TextNormalizer::upper((string) $data['name']),
-                'quantity' => $data['quantity'],
-                'price' => $data['price'],
+                'quantity' => (int) $data['quantity'],
+                'price' => (float) ($data['price'] ?? 0.00),
                 'is_purchased' => !empty($data['is_purchased']) ? 1 : 0,
                 'deleted' => 0,
             ]);
 
             // Register price if list has store_id defined and item is cataloged
-            if (!empty($shoppingList->store_id) && !empty($data['product_id'])) {
-                $this->registerPriceAction->execute($userId, $shoppingList->store_id, [$data]);
+            if (!empty($shoppingList->store_id) && $productId !== null) {
+                $this->registerPriceAction->execute($userId, $shoppingList->store_id, [[
+                    'product_id' => $productId,
+                    'price' => (float) ($data['price'] ?? 0.00),
+                ]]);
             }
 
             return $item;

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Product\QuickCreateOrResolveProductAction;
 use App\Models\Products;
 use App\Models\Stores;
 use App\Models\ProductsPricesStores;
 use App\Support\TextNormalizer;
 use App\Http\Resources\ProductResource;
+use App\Http\Requests\QuickStoreProductRequest;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Requests\ReviewProductRequest;
@@ -59,7 +61,17 @@ class ProductsController extends Controller
                     $query->where('review_status', Products::REVIEW_APPROVED);
                 }
             } else {
-                $query->where('review_status', Products::REVIEW_APPROVED);
+                if ($user) {
+                    $query->where(function ($q) use ($user) {
+                        $q->where('review_status', Products::REVIEW_APPROVED)
+                            ->orWhere(function ($own) use ($user) {
+                                $own->where('user_creator_id', $user->id)
+                                    ->where('review_status', Products::REVIEW_PENDING);
+                            });
+                    });
+                } else {
+                    $query->where('review_status', Products::REVIEW_APPROVED);
+                }
             }
 
             if (!empty($search)) {
@@ -151,6 +163,7 @@ class ProductsController extends Controller
 
             $data = TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']);
             $data['user_creator_id'] = $user->id;
+            $data['weight'] = isset($data['weight']) && $data['weight'] !== null ? (int) $data['weight'] : 0;
             $data['deleted'] = 0;
 
             if ($user->isAdmin()) {
@@ -178,6 +191,60 @@ class ProductsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Error al crear producto',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500
+                ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Quick-create or idempotently resolve a catalog product by EAN (all authenticated users).
+     *
+     * @param QuickStoreProductRequest $request
+     * @param QuickCreateOrResolveProductAction $action
+     * @return JsonResponse
+     */
+    public function quickStore(
+        QuickStoreProductRequest $request,
+        QuickCreateOrResolveProductAction $action
+    ): JsonResponse {
+        try {
+            $user = $request->user();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No autenticado',
+                    'errors' => [
+                        'error' => 'Unauthorized',
+                        'statusCode' => 401
+                    ]
+                ], 401);
+            }
+
+            $result = $action->execute($user, $request->validated());
+            $product = $result['product'];
+            $existed = $result['existed'];
+
+            return response()->json([
+                'success' => true,
+                'message' => $existed
+                    ? 'Producto existente vinculado por código EAN'
+                    : ($product->review_status === Products::REVIEW_APPROVED
+                        ? 'Producto creado y aprobado exitosamente'
+                        : 'Producto creado exitosamente (pendiente de revisión)'),
+                'existed' => $existed,
+                'data' => new ProductResource($product),
+            ], $existed ? 200 : 201);
+        } catch (\Throwable $th) {
+            Log::error('Error in quickStore product: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al guardar el producto',
                 'errors' => [
                     'error' => 'Internal Server Error',
                     'statusCode' => 500
@@ -221,7 +288,11 @@ class ProductsController extends Controller
                 ], 403);
             }
 
-            $product->update(TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']));
+            $updateData = TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']);
+            if (array_key_exists('weight', $updateData) && $updateData['weight'] === null) {
+                $updateData['weight'] = 0;
+            }
+            $product->update($updateData);
 
             return response()->json([
                 'success' => true,
