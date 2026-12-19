@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\ProductsPricesStoresController;
 use App\Http\Controllers\RolesController;
@@ -21,6 +22,10 @@ Route::get('/status', HealthController::class)->name('api.status');
 
 Route::post('login', [AuthController::class, 'login'])->name('api.login');
 Route::post('register', [UserController::class, 'store'])->name('api.register');
+Route::middleware(['throttle:5,1'])->prefix('password')->group(function () {
+    Route::post('/forgot', [PasswordResetController::class, 'forgot'])->name('api.password.forgot');
+    Route::post('/reset', [PasswordResetController::class, 'reset'])->name('api.password.reset');
+});
 Route::get('countries', [CountriesController::class, 'search'])->name('api.countries.search');
 Route::get('countries/{country_id}/states', [CountriesController::class, 'getStatesByCountry'])->name('api.states.search');
 Route::get('states/{state_id}/locations', [StatesController::class, 'getLocationsByState'])->name('api.locations.search');
