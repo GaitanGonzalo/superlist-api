@@ -14,6 +14,7 @@ use App\Http\Controllers\StoresController;
 use App\Http\Controllers\SubrubrosController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\CountriesController;
+use App\Http\Controllers\LocationsController;
 use App\Http\Controllers\StatesController;
 use App\Http\Controllers\ShoppingListController;
 use App\Http\Controllers\ShoppingListItemController;
@@ -29,6 +30,7 @@ Route::middleware(['throttle:5,1'])->prefix('password')->group(function () {
 Route::get('countries', [CountriesController::class, 'search'])->name('api.countries.search');
 Route::get('countries/{country_id}/states', [CountriesController::class, 'getStatesByCountry'])->name('api.states.search');
 Route::get('states/{state_id}/locations', [StatesController::class, 'getLocationsByState'])->name('api.locations.search');
+Route::get('locations/{location_id}', [LocationsController::class, 'show'])->name('api.locations.show');
 
 //AUTH
 Route::middleware(['jwt_cookies'])->group(function () {

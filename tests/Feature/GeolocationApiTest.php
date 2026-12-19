@@ -111,4 +111,45 @@ class GeolocationApiTest extends TestCase
             'location_id' => 8,
         ]);
     }
+
+    /**
+     * Test predictive search on GET /api/states/{state_id}/locations?search=... returns ordered bounded results.
+     */
+    public function test_can_predictively_search_locations_by_state(): void
+    {
+        $response = $this->getJson('/api/states/1818/locations?search=Orb');
+
+        $response->assertStatus(200);
+        $locations = $response->json();
+        $this->assertNotEmpty($locations);
+        $this->assertLessThanOrEqual(50, count($locations));
+
+        $names = array_column($locations, 'name');
+        $this->assertTrue(
+            collect($names)->contains(fn ($n) => str_contains(mb_strtolower($n, 'UTF-8'), 'orb'))
+        );
+
+        foreach ($locations as $location) {
+            $this->assertEquals(1818, $location['state_id']);
+        }
+    }
+
+    /**
+     * Test GET /api/locations/{location_id} resolves a single locality and returns 404 when missing.
+     */
+    public function test_can_resolve_single_location_by_id(): void
+    {
+        $response = $this->getJson('/api/locations/8');
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'id' => 8,
+                'state_id' => 1818,
+            ]);
+        $this->assertNotEmpty($response->json('name'));
+
+        $notFound = $this->getJson('/api/locations/999999999');
+        $notFound->assertStatus(404)
+            ->assertJsonPath('success', false);
+    }
 }

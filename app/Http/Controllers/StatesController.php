@@ -11,8 +11,10 @@ class StatesController extends Controller
     public function getLocationsByState(Request $request, string $state_id)
     {
         try {
-            $search = $request->query('search');
-            $response = !empty($search) ? Locations::getFirstSearch($search, $state_id) : Locations::where(['state_id' => $state_id])->get();
+            $search = trim((string) $request->query('search', ''));
+            $response = $search !== ''
+                ? Locations::getFirstSearch($search, $state_id)
+                : Locations::where(['state_id' => $state_id])->orderBy('name')->get();
             return response()->json($response);
         } catch (\Throwable $th) {
             Log::info('Find Locations', [

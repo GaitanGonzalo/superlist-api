@@ -15,6 +15,10 @@ class States extends Model
 
     public static function getFirstSearch(string $search, string $country_id)
     {
-        return self::where('name', 'LIKE', "%{$search}%")->where('country_id', $country_id)->get();
+        return self::where('name', 'LIKE', "%{$search}%")
+            ->where('country_id', $country_id)
+            ->orderBy('name')
+            ->limit(50)
+            ->get();
     }
 }

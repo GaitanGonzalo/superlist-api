@@ -13,8 +13,10 @@ class CountriesController extends Controller
     public function search(Request $request)
     {
         try {
-            $search = $request->query('search');
-            $response = !empty($search) ? Countries::getFirstSearch($search) : Countries::limit(10)->get();
+            $search = trim((string) $request->query('search', ''));
+            $response = $search !== ''
+                ? Countries::getFirstSearch($search)
+                : Countries::orderBy('name')->get();
             return response()->json($response);
         } catch (\Throwable $th) {
             Log::info('Find Countries', [
@@ -33,8 +35,10 @@ class CountriesController extends Controller
     public function getStatesByCountry(string $country_id, Request $request)
     {
         try {
-            $search = $request->query('search');
-            $response = !empty($search) ? States::getFirstSearch($search, $country_id) : States::where(['country_id' => $country_id])->get();
+            $search = trim((string) $request->query('search', ''));
+            $response = $search !== ''
+                ? States::getFirstSearch($search, $country_id)
+                : States::where(['country_id' => $country_id])->orderBy('name')->get();
             return response()->json($response);
         } catch (\Throwable $th) {
             Log::info('Find States', [

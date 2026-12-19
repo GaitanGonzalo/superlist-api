@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -36,6 +37,14 @@ class Stores extends Model
         static::creating(function ($store) {
             if (empty($store->uuid)) {
                 $store->uuid = (string) Str::uuid();
+            }
+        });
+
+        static::saving(function ($store) {
+            foreach (['name', 'razon_social', 'address', 'cp'] as $field) {
+                if (is_string($store->{$field})) {
+                    $store->{$field} = TextNormalizer::upper($store->{$field});
+                }
             }
         });
     }

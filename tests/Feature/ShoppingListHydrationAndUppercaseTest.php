@@ -176,4 +176,126 @@ class ShoppingListHydrationAndUppercaseTest extends TestCase
             ->assertJsonPath('address', 'BELGRANO SUR')
             ->assertJsonPath('email', $admin->email);
     }
+
+    public function test_eloquent_models_enforce_uppercase_on_direct_save_for_stores_and_products(): void
+    {
+        $user = User::factory()->create(['role_id' => 3]);
+        $country = Countries::first();
+        $state = States::where('country_id', $country->id)->first();
+        $location = Locations::where('state_id', $state->id)->first();
+
+        $store = Stores::create([
+            'name' => 'almacén doña maría',
+            'razon_social' => 'doña maría s.r.l.',
+            'address' => 'av. córdoba',
+            'cp' => 'x5000abc',
+            'country_id' => $country->id,
+            'state_id' => $state->id,
+            'location_id' => $location->id,
+            'is_subsidiary' => false,
+            'user_creator_id' => $user->id,
+        ]);
+
+        $this->assertSame('ALMACÉN DOÑA MARÍA', $store->name);
+        $this->assertSame('DOÑA MARÍA S.R.L.', $store->razon_social);
+        $this->assertSame('AV. CÓRDOBA', $store->address);
+        $this->assertSame('X5000ABC', $store->cp);
+        $this->assertNotEmpty($store->uuid);
+
+        $store->update(['name' => 'autoservicio ñuñoa']);
+        $this->assertSame('AUTOSERVICIO ÑUÑOA', $store->fresh()->name);
+
+        $product = Products::create([
+            'name' => 'galletitas de salvado',
+            'ean_code' => '7790001112223',
+            'caracteristics' => 'sin azúcar',
+            'um' => 'gr',
+            'user_creator_id' => $user->id,
+            'deleted' => 0,
+            'review_status' => Products::REVIEW_PENDING,
+        ]);
+
+        $this->assertSame('GALLETITAS DE SALVADO', $product->name);
+        $this->assertSame('SIN AZÚCAR', $product->caracteristics);
+        $this->assertSame('GR', $product->um);
+        $this->assertSame('7790001112223', $product->ean_code);
+        $this->assertSame(Products::REVIEW_PENDING, $product->review_status);
+
+        $product->update(['name' => 'arroz carnaroli']);
+        $this->assertSame('ARROZ CARNAROLI', $product->fresh()->name);
+    }
+
+    public function test_uppercase_data_migration_normalizes_legacy_stores_and_products_without_touching_prices(): void
+    {
+        $user = User::factory()->create(['role_id' => 3]);
+        $country = Countries::first();
+        $state = States::where('country_id', $country->id)->first();
+        $location = Locations::where('state_id', $state->id)->first();
+        $oldTimestamp = now()->subDays(5);
+
+        $storeId = DB::table('stores')->insertGetId([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'mercado central',
+            'razon_social' => 'central s.a.',
+            'address' => 'av. córdoba',
+            'cp' => 'b1636',
+            'country_id' => $country->id,
+            'state_id' => $state->id,
+            'location_id' => $location->id,
+            'is_subsidiary' => 0,
+            'user_creator_id' => $user->id,
+            'created_at' => $oldTimestamp,
+            'updated_at' => $oldTimestamp,
+        ]);
+
+        $productId = DB::table('products')->insertGetId([
+            'name' => 'aceite de oliva',
+            'ean_code' => '7791234500001',
+            'caracteristics' => 'extra virgen',
+            'um' => 'ml',
+            'weight' => 500,
+            'user_creator_id' => $user->id,
+            'deleted' => 0,
+            'review_status' => Products::REVIEW_APPROVED,
+            'created_at' => $oldTimestamp,
+            'updated_at' => $oldTimestamp,
+        ]);
+
+        $priceId = DB::table('products_prices_stores')->insertGetId([
+            'product_id' => $productId,
+            'store_id' => $storeId,
+            'user_id' => $user->id,
+            'price' => 4500.50,
+            'created_at' => $oldTimestamp,
+            'updated_at' => $oldTimestamp,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_19_000000_normalize_stores_and_products_to_uppercase.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('stores', [
+            'id' => $storeId,
+            'name' => 'MERCADO CENTRAL',
+            'razon_social' => 'CENTRAL S.A.',
+            'address' => 'AV. CÓRDOBA',
+            'cp' => 'B1636',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $productId,
+            'name' => 'ACEITE DE OLIVA',
+            'caracteristics' => 'EXTRA VIRGEN',
+            'um' => 'ML',
+        ]);
+
+        $updatedProduct = DB::table('products')->where('id', $productId)->first();
+        $this->assertTrue(
+            \Carbon\Carbon::parse($updatedProduct->updated_at)->greaterThan($oldTimestamp),
+            'Modified product updated_at should be refreshed for incremental sync'
+        );
+
+        $priceRow = DB::table('products_prices_stores')->where('id', $priceId)->first();
+        $this->assertEquals(4500.50, (float) $priceRow->price);
+        $this->assertEquals($oldTimestamp->toDateTimeString(), \Carbon\Carbon::parse($priceRow->created_at)->toDateTimeString());
+    }
 }

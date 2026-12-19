@@ -13,8 +13,12 @@ class Locations extends Model
         return $this->belongsTo(States::class);
     }
 
-    public static function getFirstSearch(string $search, string $state_id)
+    public static function getFirstSearch(string $search, string $state_id, int $limit = 50)
     {
-        return self::where('name', 'LIKE', "%{$search}%")->where('state_id', $state_id)->get();
+        return self::where('name', 'LIKE', "%{$search}%")
+            ->where('state_id', $state_id)
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
     }
 }

@@ -10,7 +10,10 @@ class Countries extends Model
     protected $hidden = ['created_at', 'updated_at'];
     public static function getFirstSearch(string $search)
     {
-        return self::where('name', 'LIKE', "%{$search}%")->get();
+        return self::where('name', 'LIKE', "%{$search}%")
+            ->orderBy('name')
+            ->limit(50)
+            ->get();
     }
 
     public function states()

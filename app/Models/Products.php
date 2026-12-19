@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 
 class Products extends Model
@@ -36,6 +37,17 @@ class Products extends Model
         return [
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function ($product) {
+            foreach (['name', 'caracteristics', 'um'] as $field) {
+                if (is_string($product->{$field})) {
+                    $product->{$field} = TextNormalizer::upper($product->{$field});
+                }
+            }
+        });
     }
 
     public function creator()

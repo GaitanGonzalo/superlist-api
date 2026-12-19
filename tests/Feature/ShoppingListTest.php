@@ -86,7 +86,7 @@ class ShoppingListTest extends TestCase
 
         $response->assertStatus(201);
         $response->assertJsonPath('success', true);
-        $response->assertJsonPath('data.store_name', 'Supermercado Test');
+        $response->assertJsonPath('data.store_name', 'SUPERMERCADO TEST');
 
         // Check shopping list was saved to database
         $this->assertDatabaseHas('shopping_lists', [

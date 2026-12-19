@@ -99,7 +99,7 @@ class ProductCatalogSyncAndReviewTest extends TestCase
             ->getJson('/api/products?search=UnicoVisTest');
         $stdRes->assertStatus(200);
         $this->assertCount(1, $stdRes->json('data'));
-        $this->assertEquals('UnicoVisTest Aprobado', $stdRes->json('data.0.name'));
+        $this->assertEquals('UNICOVISTEST APROBADO', $stdRes->json('data.0.name'));
 
         // Standard user with include_pending=1 STILL only gets approved
         $stdResPending = $this->withHeaders($this->getAuthHeaderForUser($standard))
@@ -111,10 +111,10 @@ class ProductCatalogSyncAndReviewTest extends TestCase
             ->getJson('/api/products?search=UnicoVisTest&include_pending=1');
         $c1Names = collect($c1Res->json('data'))->pluck('name')->all();
         $this->assertCount(3, $c1Names);
-        $this->assertContains('UnicoVisTest Aprobado', $c1Names);
-        $this->assertContains('UnicoVisTest Pendiente C1', $c1Names);
-        $this->assertContains('UnicoVisTest Rechazado C1', $c1Names);
-        $this->assertNotContains('UnicoVisTest Pendiente C2', $c1Names);
+        $this->assertContains('UNICOVISTEST APROBADO', $c1Names);
+        $this->assertContains('UNICOVISTEST PENDIENTE C1', $c1Names);
+        $this->assertContains('UNICOVISTEST RECHAZADO C1', $c1Names);
+        $this->assertNotContains('UNICOVISTEST PENDIENTE C2', $c1Names);
 
         // Admin with include_pending=1 sees ALL 4 items
         $adminAll = $this->withHeaders($this->getAuthHeaderForUser($admin))
