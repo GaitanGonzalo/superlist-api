@@ -101,6 +101,14 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('lists')->gro
     Route::post('/', [ShoppingListController::class, 'store'])->name('api.lists.store');
     Route::get('/{list_id}', [ShoppingListController::class, 'show'])->name('api.lists.show');
     Route::put('/{list_id}', [ShoppingListController::class, 'update'])->name('api.lists.update');
+    Route::delete('/{list_id}', [ShoppingListController::class, 'destroy'])->name('api.lists.destroy');
+    Route::get('/{list_id}/best-option', [ShoppingListController::class, 'bestOption'])->name('api.lists.best_option');
+});
+
+// PRICE HISTORY & BEST OPTION
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('prices')->group(function () {
+    Route::get('/history', [ProductsPricesStoresController::class, 'history'])->name('api.prices.history');
+    Route::post('/best-option', [ProductsPricesStoresController::class, 'bestOption'])->name('api.prices.best_option');
 });
 
 // SHOPPING LIST ITEMS (Singular 'list')

@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Price\ComputeBestOptionAction;
+use App\Http\Resources\PriceHistoryResource;
+use App\Http\Resources\ProductResource;
 use App\Models\Products;
 use App\Models\Stores;
 use App\Models\ProductsPricesStores;
-use App\Http\Resources\ProductResource;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class ProductsPricesStoresController extends Controller
 {
@@ -79,6 +83,145 @@ class ProductsPricesStoresController extends Controller
                     'error' => 'Internal Server Error',
                     'statusCode' => 500
                 ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Expose immutable price history records (price, date, product, store) for statistics.
+     */
+    public function history(Request $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            $perPage = max(1, min((int) $request->query('per_page', 50), 200));
+
+            $query = ProductsPricesStores::query()
+                ->with([
+                    'product:id,name,ean_code',
+                    'store:id,name,address',
+                ])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id');
+
+            if ($request->filled('product_id')) {
+                $query->where('product_id', (int) $request->query('product_id'));
+            }
+
+            if ($request->filled('store_id')) {
+                $storeInput = $request->query('store_id');
+                $store = Stores::where('id', $storeInput)
+                    ->orWhere('uuid', $storeInput)
+                    ->first();
+                if ($store) {
+                    $query->where('store_id', $store->id);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            }
+
+            if (filter_var($request->query('only_mine', false), FILTER_VALIDATE_BOOLEAN)) {
+                $query->where('user_id', $user->id);
+            }
+
+            if ($request->filled('from')) {
+                try {
+                    $from = Carbon::parse((string) $request->query('from'))->startOfDay();
+                    $query->where('created_at', '>=', $from);
+                } catch (\Throwable $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Fecha "from" inválida',
+                        'errors' => ['from' => ['Formato de fecha inválido']],
+                    ], 422);
+                }
+            }
+
+            if ($request->filled('to')) {
+                try {
+                    $to = Carbon::parse((string) $request->query('to'))->endOfDay();
+                    $query->where('created_at', '<=', $to);
+                } catch (\Throwable $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Fecha "to" inválida',
+                        'errors' => ['to' => ['Formato de fecha inválido']],
+                    ], 422);
+                }
+            }
+
+            $paginator = $query->paginate($perPage);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Historial de precios obtenido exitosamente',
+                'data' => PriceHistoryResource::collection($paginator->items()),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                ],
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error fetching price history: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo obtener el historial de precios',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Compute best store options for an ad-hoc/unsynced list of product items.
+     */
+    public function bestOption(Request $request, ComputeBestOptionAction $action): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'items' => 'required|array',
+                'items.*.product_id' => 'nullable|integer',
+                'items.*.quantity' => 'nullable|integer|min:1',
+                'only_mine' => 'nullable|boolean',
+            ]);
+
+            $onlyMine = filter_var(
+                $validated['only_mine'] ?? $request->query('only_mine', false),
+                FILTER_VALIDATE_BOOLEAN
+            );
+
+            $result = $action->execute($request->user(), $validated['items'], $onlyMine);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Mejor opción calculada exitosamente',
+                'data' => $result,
+            ], 200);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación al calcular mejor opción',
+                'errors' => $ve->errors(),
+            ], 422);
+        } catch (\Throwable $th) {
+            Log::error('Error computing ad-hoc best option: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo calcular la mejor opción',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
             ], 500);
         }
     }

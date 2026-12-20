@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Price\ComputeBestOptionAction;
 use App\Actions\ShoppingList\CreateShoppingListAction;
+use App\Actions\ShoppingList\DeleteShoppingListAction;
 use App\Actions\ShoppingList\UpdateShoppingListAction;
 use App\Http\Requests\StoreListRequest;
 use App\Http\Resources\ShoppingListResource;
@@ -212,6 +214,131 @@ class ShoppingListController extends Controller
                     'error' => 'Internal Server Error',
                     'statusCode' => 500
                 ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Soft-delete a shopping list while preserving (and flushing) immutable price history.
+     *
+     * @param int|string $listId
+     * @param Request $request
+     * @param DeleteShoppingListAction $action
+     * @return JsonResponse
+     */
+    public function destroy($listId, Request $request, DeleteShoppingListAction $action): JsonResponse
+    {
+        try {
+            $userId = $request->user()->id;
+
+            $shoppingList = ShoppingList::where('user_id', $userId)
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
+                ->where(function ($query) use ($listId) {
+                    $query->where('id', $listId)
+                        ->orWhere('uuid', $listId);
+                })
+                ->first();
+
+            if (!$shoppingList) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Lista de compras no encontrada o no autorizada',
+                ], 404);
+            }
+
+            $action->execute($userId, $shoppingList);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Lista de compras eliminada exitosamente. El historial de precios se conserva.',
+                'data' => [
+                    'id' => $shoppingList->id,
+                    'uuid' => $shoppingList->uuid,
+                ],
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error deleting shopping list: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo eliminar la lista de compras',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Compute the best store options for a shopping list using immutable price history.
+     *
+     * @param int|string $listId
+     * @param Request $request
+     * @param ComputeBestOptionAction $action
+     * @return JsonResponse
+     */
+    public function bestOption($listId, Request $request, ComputeBestOptionAction $action): JsonResponse
+    {
+        try {
+            $user = $request->user();
+
+            $shoppingList = ShoppingList::where('user_id', $user->id)
+                ->where(function ($q) {
+                    $q->where('deleted', 0)->orWhereNull('deleted');
+                })
+                ->with([
+                    'items' => function ($query) {
+                        $query->where(function ($q) {
+                            $q->where('deleted', 0)->orWhereNull('deleted');
+                        });
+                    },
+                ])
+                ->where(function ($query) use ($listId) {
+                    $query->where('id', $listId)
+                        ->orWhere('uuid', $listId);
+                })
+                ->first();
+
+            if (!$shoppingList) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Lista de compras no encontrada o no autorizada',
+                ], 404);
+            }
+
+            $onlyMine = filter_var($request->query('only_mine', false), FILTER_VALIDATE_BOOLEAN);
+            $itemsPayload = $shoppingList->items
+                ->map(fn ($item) => [
+                    'product_id' => $item->product_id !== null ? (int) $item->product_id : null,
+                    'quantity' => max(1, (int) $item->quantity),
+                ])
+                ->values()
+                ->all();
+
+            $result = $action->execute($user, $itemsPayload, $onlyMine);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Mejor opción calculada exitosamente',
+                'data' => $result,
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error computing best option for list: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo calcular la mejor opción',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
             ], 500);
         }
     }

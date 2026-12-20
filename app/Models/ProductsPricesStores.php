@@ -12,6 +12,30 @@ class ProductsPricesStores extends Model
         'user_id',
         'store_id',
         'product_id',
-        'price'
+        'price',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'float',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Products::class, 'product_id');
+    }
+
+    public function store()
+    {
+        return $this->belongsTo(Stores::class, 'store_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 }
