@@ -102,4 +102,5 @@ jobs:
             $PHP_BIN artisan config:cache
             $PHP_BIN artisan route:cache
             $PHP_BIN artisan view:cache
+            $PHP_BIN artisan control-panel:check-config || true
             chmod -R 775 storage bootstrap/cache

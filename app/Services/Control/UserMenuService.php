@@ -6,6 +6,7 @@ use App\Models\Feature;
 use App\Models\User;
 use App\Models\UserFeature;
 use Carbon\CarbonInterface;
+use Database\Seeders\MenuFeaturesSeeder;
 
 class UserMenuService
 {
@@ -29,6 +30,10 @@ class UserMenuService
     {
         $reference = $now ?? now();
         $user->loadMissing('role.permissions');
+
+        if (!Feature::menus()->exists()) {
+            (new MenuFeaturesSeeder())->run();
+        }
 
         $menuFeatures = Feature::query()
             ->menus()
