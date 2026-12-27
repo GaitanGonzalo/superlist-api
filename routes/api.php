@@ -2,8 +2,13 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\FeatureCatalogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriesController;
+use App\Http\Controllers\Control\FeatureControlController;
+use App\Http\Controllers\Control\HealthControlController;
+use App\Http\Controllers\Control\SubjectControlController;
+use App\Http\Controllers\Control\SubscriptionControlController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProductsController;
@@ -20,6 +25,29 @@ use App\Http\Controllers\ShoppingListController;
 use App\Http\Controllers\ShoppingListItemController;
 
 Route::get('/status', HealthController::class)->name('api.status');
+
+// CONTROL PLANE M2M (ENCODING_PANEL) — isolated from end-user JWT auth
+Route::middleware(['throttle:control_panel', 'control.panel'])
+    ->prefix('control/v1')
+    ->name('api.control.v1.')
+    ->group(function () {
+        Route::get('/health', HealthControlController::class)->name('health');
+
+        Route::get('/subscriptions/summary', [SubscriptionControlController::class, 'summary'])->name('subscriptions.summary');
+        Route::get('/subscriptions', [SubscriptionControlController::class, 'index'])->name('subscriptions.index');
+        Route::post('/subscriptions/{id}/revoke', [SubscriptionControlController::class, 'revoke'])
+            ->whereNumber('id')
+            ->name('subscriptions.revoke');
+
+        Route::get('/features/catalog', [FeatureControlController::class, 'catalog'])->name('features.catalog');
+        Route::get('/subjects', [SubjectControlController::class, 'index'])->name('subjects.index');
+        Route::get('/subjects/{subjectId}/features', [FeatureControlController::class, 'subjectFeatures'])
+            ->whereNumber('subjectId')
+            ->name('subjects.features.index');
+        Route::put('/subjects/{subjectId}/features/{featureKey}', [FeatureControlController::class, 'toggleSubjectFeature'])
+            ->whereNumber('subjectId')
+            ->name('subjects.features.toggle');
+    });
 
 Route::post('login', [AuthController::class, 'login'])->name('api.login');
 Route::post('register', [UserController::class, 'store'])->name('api.register');
@@ -84,6 +112,14 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('admin')->gro
     Route::get('/roles', [RolesController::class, 'index'])->name('api.admin.roles.index');
     Route::get('/permissions', [RolesController::class, 'permissions'])->name('api.admin.permissions.index');
     Route::put('/roles/{role_id}/permissions', [RolesController::class, 'updatePermissions'])->name('api.admin.roles.update_permissions');
+});
+
+// ADMIN FEATURE CATALOG (Strict admin role)
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api', 'admin'])->prefix('admin/features')->group(function () {
+    Route::get('/', [FeatureCatalogController::class, 'index'])->name('api.admin.features.index');
+    Route::post('/', [FeatureCatalogController::class, 'store'])->name('api.admin.features.store');
+    Route::match(['put', 'patch'], '/{feature_key}', [FeatureCatalogController::class, 'update'])->name('api.admin.features.update');
+    Route::patch('/{feature_key}/toggle', [FeatureCatalogController::class, 'toggle'])->name('api.admin.features.toggle');
 });
 
 

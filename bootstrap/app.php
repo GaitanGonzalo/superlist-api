@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt_cookies' => \App\Http\Middleware\JwtCookieMiddleware::class,
             'jwt_auth' => \App\Http\Middleware\ValidationJWTMiddleware::class,
             'admin' => \App\Http\Middleware\OnlyAdminMiddleware::class,
+            'control.panel' => \App\Http\Middleware\VerifyControlPanelRequest::class,
         ]);
         $middleware->append(\App\Http\Middleware\ForceJsonResponse::class);
         $middleware->append(\App\Http\Middleware\SecurityHeadersMiddleware::class);

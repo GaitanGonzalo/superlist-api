@@ -5,6 +5,8 @@ namespace App\Models;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
@@ -215,5 +217,20 @@ class User extends Authenticatable implements JWTSubject
     public function Location()
     {
         return $this->belongsTo(Locations::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class, 'user_id');
+    }
+
+    public function latestSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class, 'user_id')->latestOfMany();
+    }
+
+    public function userFeatures(): HasMany
+    {
+        return $this->hasMany(UserFeature::class, 'user_id');
     }
 }
