@@ -75,10 +75,7 @@ class ProductsController extends Controller
             }
 
             if (!empty($search)) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('ean_code', 'like', '%' . $search . '%');
-                });
+                $query->searchTerms($search, !$includePending);
             }
 
             if ($includePending) {
