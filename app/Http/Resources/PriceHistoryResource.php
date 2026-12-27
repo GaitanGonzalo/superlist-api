@@ -14,10 +14,15 @@ class PriceHistoryResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $effectiveDate = $this->recorded_at ?? $this->created_at;
+
         return [
             'id' => (int) $this->id,
             'price' => (float) $this->price,
-            'recorded_at' => $this->created_at?->toIso8601String(),
+            'is_active' => (bool) $this->is_active,
+            'validation_status' => $this->validation_status ?? 'valid',
+            'anomaly_reason' => $this->anomaly_reason,
+            'recorded_at' => $effectiveDate?->toIso8601String(),
             'product_id' => (int) $this->product_id,
             'product_name' => $this->whenLoaded('product', fn () => $this->product?->name),
             'ean_code' => $this->whenLoaded('product', fn () => $this->product?->ean_code),

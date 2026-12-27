@@ -109,6 +109,8 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('lists')->gro
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('prices')->group(function () {
     Route::get('/history', [ProductsPricesStoresController::class, 'history'])->name('api.prices.history');
     Route::post('/best-option', [ProductsPricesStoresController::class, 'bestOption'])->name('api.prices.best_option');
+    Route::post('/report-batch', [ProductsPricesStoresController::class, 'reportBatch'])->name('api.prices.report_batch');
+    Route::patch('/{price_id}/review', [ProductsPricesStoresController::class, 'review'])->name('api.prices.review');
 });
 
 // SHOPPING LIST ITEMS (Singular 'list')

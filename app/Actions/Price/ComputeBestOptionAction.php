@@ -50,6 +50,8 @@ class ComputeBestOptionAction
                     ->whereIn('id', function ($q) use ($productIds) {
                         $q->select('store_id')
                             ->from('products_prices_stores')
+                            ->where('is_active', true)
+                            ->where('validation_status', ProductsPricesStores::STATUS_VALID)
                             ->whereIn('product_id', $productIds)
                             ->distinct();
                     })
@@ -68,6 +70,8 @@ class ComputeBestOptionAction
                     ->whereIn('id', function ($q) use ($productIds) {
                         $q->select('store_id')
                             ->from('products_prices_stores')
+                            ->where('is_active', true)
+                            ->where('validation_status', ProductsPricesStores::STATUS_VALID)
                             ->whereIn('product_id', $productIds)
                             ->distinct();
                     })
@@ -81,37 +85,61 @@ class ComputeBestOptionAction
             }
         }
 
-        $latestIdsQuery = ProductsPricesStores::query()
-            ->selectRaw('MAX(id) as max_id')
-            ->whereIn('product_id', $productIds);
-
         if ($onlyMine) {
-            $latestIdsQuery->where('user_id', $user->id);
-        } elseif ($allowedStoreIds !== null) {
-            $latestIdsQuery->whereIn('store_id', $allowedStoreIds);
+            $latestIds = ProductsPricesStores::query()
+                ->selectRaw('MAX(id) as max_id')
+                ->where('user_id', $user->id)
+                ->where('validation_status', ProductsPricesStores::STATUS_VALID)
+                ->whereIn('product_id', $productIds)
+                ->groupBy('store_id', 'product_id')
+                ->pluck('max_id')
+                ->all();
+
+            if (empty($latestIds)) {
+                return [
+                    'scope' => $scope,
+                    'total_items' => $totalItems,
+                    'cataloged_items' => $catalogedItems,
+                    'options' => [],
+                ];
+            }
+
+            $latestRows = ProductsPricesStores::query()
+                ->whereIn('id', $latestIds)
+                ->with([
+                    'store:id,uuid,name,address,location_id,state_id',
+                    'product:id,name,ean_code',
+                ])
+                ->get();
+        } else {
+            $activeQuery = ProductsPricesStores::query()
+                ->activeValid()
+                ->whereIn('product_id', $productIds)
+                ->with([
+                    'store:id,uuid,name,address,location_id,state_id',
+                    'product:id,name,ean_code',
+                ]);
+
+            if ($allowedStoreIds !== null) {
+                $activeQuery->whereIn('store_id', $allowedStoreIds);
+            }
+
+            $latestRows = $activeQuery
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->get()
+                ->unique(fn ($row) => $row->store_id . ':' . $row->product_id)
+                ->values();
+
+            if ($latestRows->isEmpty()) {
+                return [
+                    'scope' => $scope,
+                    'total_items' => $totalItems,
+                    'cataloged_items' => $catalogedItems,
+                    'options' => [],
+                ];
+            }
         }
-
-        $latestIds = $latestIdsQuery
-            ->groupBy('store_id', 'product_id')
-            ->pluck('max_id')
-            ->all();
-
-        if (empty($latestIds)) {
-            return [
-                'scope' => $scope,
-                'total_items' => $totalItems,
-                'cataloged_items' => $catalogedItems,
-                'options' => [],
-            ];
-        }
-
-        $latestRows = ProductsPricesStores::query()
-            ->whereIn('id', $latestIds)
-            ->with([
-                'store:id,uuid,name,address,location_id,state_id',
-                'product:id,name,ean_code',
-            ])
-            ->get();
 
         $byStore = $latestRows->groupBy('store_id');
         $options = [];
@@ -136,8 +164,9 @@ class ComputeBestOptionAction
                 $estimatedTotal += $subtotal;
                 $matchedCount++;
 
-                if ($row->created_at !== null && ($lastPriceAt === null || $row->created_at->greaterThan($lastPriceAt))) {
-                    $lastPriceAt = $row->created_at;
+                $effectiveDate = $row->recorded_at ?? $row->created_at;
+                if ($effectiveDate !== null && ($lastPriceAt === null || $effectiveDate->greaterThan($lastPriceAt))) {
+                    $lastPriceAt = $effectiveDate;
                 }
 
                 $itemBreakdowns[] = [
@@ -146,7 +175,7 @@ class ComputeBestOptionAction
                     'quantity' => $qty,
                     'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
-                    'recorded_at' => $row->created_at?->toIso8601String(),
+                    'recorded_at' => $effectiveDate?->toIso8601String(),
                 ];
             }
 

@@ -96,17 +96,13 @@ class ProductsController extends Controller
                 }
             }
 
-            // If a valid store was resolved, fetch latest product prices for this store in a single query
+            // If a valid store was resolved, fetch active valid product prices for this store in a single query
             if ($storeId && $products->isNotEmpty()) {
                 $productIds = $products->pluck('id')->toArray();
-                $latestPrices = ProductsPricesStores::where('store_id', $storeId)
+                $latestPrices = ProductsPricesStores::query()
+                    ->activeValid()
+                    ->where('store_id', $storeId)
                     ->whereIn('product_id', $productIds)
-                    ->whereIn('id', function ($query) use ($storeId) {
-                        $query->selectRaw('MAX(id)')
-                            ->from('products_prices_stores')
-                            ->where('store_id', $storeId)
-                            ->groupBy('product_id');
-                    })
                     ->pluck('price', 'product_id')
                     ->toArray();
 

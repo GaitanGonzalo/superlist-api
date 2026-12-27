@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Price\ComputeBestOptionAction;
+use App\Actions\Price\RegisterPriceAction;
 use App\Http\Resources\PriceHistoryResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Products;
@@ -11,6 +12,7 @@ use App\Models\ProductsPricesStores;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -50,14 +52,10 @@ class ProductsPricesStoresController extends Controller
 
             if ($storeId && $products->isNotEmpty()) {
                 $productIds = $products->pluck('id')->toArray();
-                $latestPrices = ProductsPricesStores::where('store_id', $storeId)
+                $latestPrices = ProductsPricesStores::query()
+                    ->activeValid()
+                    ->where('store_id', $storeId)
                     ->whereIn('product_id', $productIds)
-                    ->whereIn('id', function ($query) use ($storeId) {
-                        $query->selectRaw('MAX(id)')
-                            ->from('products_prices_stores')
-                            ->where('store_id', $storeId)
-                            ->groupBy('product_id');
-                    })
                     ->pluck('price', 'product_id')
                     ->toArray();
 
@@ -101,11 +99,26 @@ class ProductsPricesStoresController extends Controller
                     'product:id,name,ean_code',
                     'store:id,name,address',
                 ])
-                ->orderByDesc('created_at')
+                ->orderByDesc('recorded_at')
                 ->orderByDesc('id');
 
             if ($request->filled('product_id')) {
                 $query->where('product_id', (int) $request->query('product_id'));
+            }
+
+            if ($request->filled('is_active')) {
+                $query->where('is_active', filter_var($request->query('is_active'), FILTER_VALIDATE_BOOLEAN));
+            }
+
+            if ($request->filled('validation_status')) {
+                $statusFilter = (string) $request->query('validation_status');
+                if (in_array($statusFilter, [
+                    ProductsPricesStores::STATUS_VALID,
+                    ProductsPricesStores::STATUS_FLAGGED_OUTLIER,
+                    ProductsPricesStores::STATUS_REJECTED,
+                ], true)) {
+                    $query->where('validation_status', $statusFilter);
+                }
             }
 
             if ($request->filled('store_id')) {
@@ -218,6 +231,158 @@ class ProductsPricesStoresController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'No se pudo calcular la mejor opción',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Receive daily batch price reports from client devices.
+     */
+    public function reportBatch(Request $request, RegisterPriceAction $action): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'reports' => 'required|array|max:500',
+                'reports.*.store_id' => 'required',
+                'reports.*.product_id' => 'required|integer|min:1',
+                'reports.*.price' => 'required|numeric|gt:0',
+                'reports.*.recorded_at' => 'nullable|date',
+            ]);
+
+            $summary = $action->executeBatch((int) $request->user()->id, $validated['reports']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Lote de precios procesado exitosamente',
+                'data' => $summary,
+            ], 200);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación en el lote de precios',
+                'errors' => $ve->errors(),
+            ], 422);
+        } catch (\Throwable $th) {
+            Log::error('Error reporting price batch: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo procesar el lote de precios',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Admin moderation endpoint to approve or reject a flagged outlier price.
+     */
+    public function review(Request $request, $priceId): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            if (!$user || !$user->isAdmin()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Solo los administradores pueden moderar precios marcados',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403,
+                    ],
+                ], 403);
+            }
+
+            $priceRow = ProductsPricesStores::find($priceId);
+            if (!$priceRow) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Registro de precio no encontrado',
+                    'errors' => [
+                        'error' => 'Not Found',
+                        'statusCode' => 404,
+                    ],
+                ], 404);
+            }
+
+            $validated = $request->validate([
+                'validation_status' => 'required|string|in:valid,rejected',
+            ]);
+
+            $newStatus = $validated['validation_status'];
+
+            DB::transaction(function () use ($priceRow, $newStatus) {
+                if ($newStatus === ProductsPricesStores::STATUS_REJECTED) {
+                    $priceRow->validation_status = ProductsPricesStores::STATUS_REJECTED;
+                    $priceRow->is_active = false;
+                    $priceRow->save();
+                    return;
+                }
+
+                // Approving as valid: activate if it is the newest valid price for (store_id, product_id)
+                $priceRow->validation_status = ProductsPricesStores::STATUS_VALID;
+                $priceRow->anomaly_reason = null;
+
+                $currentActive = ProductsPricesStores::query()
+                    ->activeValid()
+                    ->where('store_id', $priceRow->store_id)
+                    ->where('product_id', $priceRow->product_id)
+                    ->where('id', '!=', $priceRow->id)
+                    ->orderByDesc('recorded_at')
+                    ->orderByDesc('id')
+                    ->first();
+
+                $rowDate = $priceRow->recorded_at ?? $priceRow->created_at;
+                $activeDate = $currentActive?->recorded_at ?? $currentActive?->created_at;
+
+                $shouldActivate = $currentActive === null ||
+                    $activeDate === null ||
+                    ($rowDate !== null && $rowDate->greaterThanOrEqualTo($activeDate));
+
+                if ($shouldActivate) {
+                    ProductsPricesStores::query()
+                        ->where('store_id', $priceRow->store_id)
+                        ->where('product_id', $priceRow->product_id)
+                        ->where('is_active', true)
+                        ->update(['is_active' => false]);
+                    $priceRow->is_active = true;
+                } else {
+                    $priceRow->is_active = false;
+                }
+
+                $priceRow->save();
+            });
+
+            $priceRow->refresh()->load(['product:id,name,ean_code', 'store:id,name,address']);
+
+            return response()->json([
+                'success' => true,
+                'message' => $newStatus === ProductsPricesStores::STATUS_VALID
+                    ? 'Precio aprobado exitosamente'
+                    : 'Precio rechazado exitosamente',
+                'data' => new PriceHistoryResource($priceRow),
+            ], 200);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Estado de validación inválido',
+                'errors' => $ve->errors(),
+            ], 422);
+        } catch (\Throwable $th) {
+            Log::error('Error reviewing price record: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo moderar el registro de precio',
                 'errors' => [
                     'error' => 'Internal Server Error',
                     'statusCode' => 500,
