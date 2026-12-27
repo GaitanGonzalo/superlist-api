@@ -19,7 +19,11 @@ class FeatureCatalogController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Feature::query()->orderBy('key');
+        $query = Feature::query()->with('menuGroup')->orderBy('menu_order')->orderBy('key');
+
+        if ($request->has('is_menu')) {
+            $query->where('is_menu', filter_var($request->query('is_menu'), FILTER_VALIDATE_BOOLEAN));
+        }
 
         if ($request->filled('category')) {
             $query->where('category', (string) $request->query('category'));
@@ -58,7 +62,14 @@ class FeatureCatalogController extends Controller
             'category' => $validated['category'] ?? null,
             'default_enabled' => (bool) ($validated['default_enabled'] ?? false),
             'is_active' => (bool) ($validated['is_active'] ?? true),
+            'is_menu' => (bool) ($validated['is_menu'] ?? false),
+            'menu_route' => $validated['menu_route'] ?? null,
+            'menu_icon' => $validated['menu_icon'] ?? null,
+            'menu_group_id' => $validated['menu_group_id'] ?? null,
+            'menu_order' => (int) ($validated['menu_order'] ?? 0),
+            'required_permission' => $validated['required_permission'] ?? null,
         ]);
+        $feature->load('menuGroup');
 
         $actor = $request->user()?->email ?? ('user:' . $request->user()?->id);
         $this->auditService->record(
@@ -96,6 +107,7 @@ class FeatureCatalogController extends Controller
         $validated = $request->validated();
         $feature->fill($validated);
         $feature->save();
+        $feature->load('menuGroup');
 
         $actor = $request->user()?->email ?? ('user:' . $request->user()?->id);
         $this->auditService->record(

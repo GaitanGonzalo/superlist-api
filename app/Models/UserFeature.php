@@ -9,12 +9,28 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserFeature extends Model
 {
+    public const GROUP_OVERRIDE_INHERIT = 'inherit';
+    public const GROUP_OVERRIDE_GROUPED = 'grouped';
+    public const GROUP_OVERRIDE_UNGROUPED = 'ungrouped';
+
+    /**
+     * @var list<string>
+     */
+    public const GROUP_OVERRIDE_MODES = [
+        self::GROUP_OVERRIDE_INHERIT,
+        self::GROUP_OVERRIDE_GROUPED,
+        self::GROUP_OVERRIDE_UNGROUPED,
+    ];
+
     protected $table = 'user_features';
 
     protected $fillable = [
         'user_id',
         'feature_id',
         'enabled',
+        'group_override_mode',
+        'menu_group_id',
+        'menu_order',
         'expires_at',
         'reason',
         'updated_by',
@@ -26,6 +42,8 @@ class UserFeature extends Model
             'user_id' => 'integer',
             'feature_id' => 'integer',
             'enabled' => 'boolean',
+            'menu_group_id' => 'integer',
+            'menu_order' => 'integer',
             'expires_at' => 'datetime',
         ];
     }
@@ -38,6 +56,11 @@ class UserFeature extends Model
     public function feature(): BelongsTo
     {
         return $this->belongsTo(Feature::class, 'feature_id');
+    }
+
+    public function menuGroup(): BelongsTo
+    {
+        return $this->belongsTo(MenuGroup::class, 'menu_group_id');
     }
 
     public function isExpired(?CarbonInterface $now = null): bool

@@ -42,8 +42,7 @@ class ControlPanelFeaturesAndSubjectsTest extends TestCase
         // 1. Catalog
         $this->controlGet('/api/control/v1/features/catalog')
             ->assertStatus(200)
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.key', 'price_alerts');
+            ->assertJsonFragment(['key' => 'price_alerts']);
 
         // 2. Subjects directory
         $this->controlGet('/api/control/v1/subjects?search=lucas')
@@ -58,9 +57,11 @@ class ControlPanelFeaturesAndSubjectsTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.subject.id', $user->id)
             ->assertJsonPath('data.subject.type', 'user')
-            ->assertJsonPath('data.features.0.key', 'price_alerts')
-            ->assertJsonPath('data.features.0.enabled', false)
-            ->assertJsonPath('data.features.0.source', 'default');
+            ->assertJsonFragment([
+                'key' => 'price_alerts',
+                'enabled' => false,
+                'source' => 'default',
+            ]);
 
         // 4. Upsert override with expires_at
         $expiresAt = now()->addDays(30)->toIso8601String();

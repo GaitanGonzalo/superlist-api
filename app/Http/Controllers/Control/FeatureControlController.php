@@ -22,7 +22,7 @@ class FeatureControlController extends Controller
 
     public function catalog(): JsonResponse
     {
-        $features = Feature::query()->orderBy('key')->get();
+        $features = Feature::query()->with('menuGroup')->orderBy('key')->get();
 
         return response()->json([
             'success' => true,
@@ -73,6 +73,14 @@ class FeatureControlController extends Controller
                 reason: (string) $validated['reason'],
                 actor: $actor,
                 ipAddress: $request->ip(),
+                groupOverrideMode: $validated['group_override_mode'] ?? null,
+                menuGroupId: array_key_exists('menu_group_id', $validated)
+                    ? ($validated['menu_group_id'] !== null ? (int) $validated['menu_group_id'] : null)
+                    : null,
+                menuOrder: array_key_exists('menu_order', $validated)
+                    ? ($validated['menu_order'] !== null ? (int) $validated['menu_order'] : null)
+                    : null,
+                menuGroupKey: $validated['menu_group_key'] ?? null,
             );
         } catch (ModelNotFoundException $e) {
             $isFeature = $e->getModel() === Feature::class;

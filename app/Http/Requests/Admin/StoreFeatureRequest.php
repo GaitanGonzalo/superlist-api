@@ -23,6 +23,12 @@ class StoreFeatureRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:80'],
             'default_enabled' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
+            'is_menu' => ['sometimes', 'boolean'],
+            'menu_route' => ['nullable', 'string', 'max:150'],
+            'menu_icon' => ['nullable', 'string', 'max:80'],
+            'menu_group_id' => ['nullable', 'integer', 'exists:menu_groups,id'],
+            'menu_order' => ['sometimes', 'integer', 'min:0', 'max:10000'],
+            'required_permission' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

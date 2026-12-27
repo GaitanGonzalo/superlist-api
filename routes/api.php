@@ -3,6 +3,8 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\FeatureCatalogController;
+use App\Http\Controllers\Admin\MenuGroupController;
+use App\Http\Controllers\Admin\UserMenuFeatureController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriesController;
 use App\Http\Controllers\Control\FeatureControlController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\RubrosController;
 use App\Http\Controllers\StoresController;
 use App\Http\Controllers\SubrubrosController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserMenuController;
 use App\Http\Controllers\CountriesController;
 use App\Http\Controllers\LocationsController;
 use App\Http\Controllers\StatesController;
@@ -73,6 +76,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->group(function () {
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('user')->group(function () {
     Route::get('/profile', [UserController::class, 'view'])->name('api.user.profile');
     Route::patch('/update', [UserController::class, 'update'])->name('api.user.update');
+    Route::get('/menu', UserMenuController::class)->name('api.user.menu');
 });
 
 //PRODUCTS MANAGMENT
@@ -114,12 +118,28 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('admin')->gro
     Route::put('/roles/{role_id}/permissions', [RolesController::class, 'updatePermissions'])->name('api.admin.roles.update_permissions');
 });
 
-// ADMIN FEATURE CATALOG (Strict admin role)
-Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api', 'admin'])->prefix('admin/features')->group(function () {
-    Route::get('/', [FeatureCatalogController::class, 'index'])->name('api.admin.features.index');
-    Route::post('/', [FeatureCatalogController::class, 'store'])->name('api.admin.features.store');
-    Route::match(['put', 'patch'], '/{feature_key}', [FeatureCatalogController::class, 'update'])->name('api.admin.features.update');
-    Route::patch('/{feature_key}/toggle', [FeatureCatalogController::class, 'toggle'])->name('api.admin.features.toggle');
+// ADMIN FEATURE CATALOG, MENU GROUPS & USER MENU OVERRIDES (Strict admin role)
+Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api', 'admin'])->prefix('admin')->group(function () {
+    Route::prefix('features')->group(function () {
+        Route::get('/', [FeatureCatalogController::class, 'index'])->name('api.admin.features.index');
+        Route::post('/', [FeatureCatalogController::class, 'store'])->name('api.admin.features.store');
+        Route::match(['put', 'patch'], '/{feature_key}', [FeatureCatalogController::class, 'update'])->name('api.admin.features.update');
+        Route::patch('/{feature_key}/toggle', [FeatureCatalogController::class, 'toggle'])->name('api.admin.features.toggle');
+    });
+
+    Route::prefix('menu-groups')->group(function () {
+        Route::get('/', [MenuGroupController::class, 'index'])->name('api.admin.menu_groups.index');
+        Route::post('/', [MenuGroupController::class, 'store'])->name('api.admin.menu_groups.store');
+        Route::match(['put', 'patch'], '/{id}', [MenuGroupController::class, 'update'])->whereNumber('id')->name('api.admin.menu_groups.update');
+        Route::delete('/{id}', [MenuGroupController::class, 'destroy'])->whereNumber('id')->name('api.admin.menu_groups.destroy');
+    });
+
+    Route::get('/users/{user_id}/menu-features', [UserMenuFeatureController::class, 'index'])
+        ->whereNumber('user_id')
+        ->name('api.admin.users.menu_features.index');
+    Route::put('/users/{user_id}/menu-features/{feature_key}', [UserMenuFeatureController::class, 'upsert'])
+        ->whereNumber('user_id')
+        ->name('api.admin.users.menu_features.upsert');
 });
 
 

@@ -34,6 +34,8 @@ class DatabaseSeeder extends Seeder
         $LaRioja->run();
         $products = new Productos26151Seeder();
         $products->run();
+        $menuFeatures = new MenuFeaturesSeeder();
+        $menuFeatures->run();
     }
 
     private function createUserAdmin($prod = false)

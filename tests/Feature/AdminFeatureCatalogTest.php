@@ -60,8 +60,7 @@ class AdminFeatureCatalogTest extends TestCase
         // List
         $listRes = $this->withHeaders($headers)->getJson('/api/admin/features');
         $listRes->assertStatus(200)
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.key', 'smart_cart_split');
+            ->assertJsonFragment(['key' => 'smart_cart_split']);
 
         // Update
         $updateRes = $this->withHeaders($headers)->patchJson('/api/admin/features/smart_cart_split', [
