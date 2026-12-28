@@ -82,7 +82,8 @@ class UpdateShoppingListAction
                     $item->update([
                         'product_id' => $productId,
                         'name' => TextNormalizer::upper((string) $itemData['name']),
-                        'quantity' => (int) $itemData['quantity'],
+                        'quantity' => (float) $itemData['quantity'],
+                        'unit' => !empty($itemData['unit']) ? strtolower((string) $itemData['unit']) : ($item->unit ?: ShoppingListItem::UNIT_UNITS),
                         'price' => (float) ($itemData['price'] ?? $item->price ?? 0.00),
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0, // Ensure it's active
@@ -94,7 +95,8 @@ class UpdateShoppingListAction
                         'uuid' => $uuid,
                         'product_id' => $productId,
                         'name' => TextNormalizer::upper((string) $itemData['name']),
-                        'quantity' => (int) $itemData['quantity'],
+                        'quantity' => (float) $itemData['quantity'],
+                        'unit' => !empty($itemData['unit']) ? strtolower((string) $itemData['unit']) : ShoppingListItem::UNIT_UNITS,
                         'price' => (float) ($itemData['price'] ?? 0.00),
                         'is_purchased' => !empty($itemData['is_purchased']) ? 1 : 0,
                         'deleted' => 0,

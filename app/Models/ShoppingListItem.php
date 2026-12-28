@@ -6,20 +6,43 @@ use Illuminate\Database\Eloquent\Model;
 
 class ShoppingListItem extends Model
 {
-    protected $fillable = [ 
+    public const UNIT_UNITS = 'u';
+    public const UNIT_KG = 'kg';
+    public const UNIT_G = 'g';
+
+    /**
+     * @var list<string>
+     */
+    public const ALLOWED_UNITS = [
+        self::UNIT_UNITS,
+        self::UNIT_KG,
+        self::UNIT_G,
+    ];
+
+    protected $fillable = [
         'id',
         'uuid',
         'shopping_list_id',
         'product_id',
         'name',
         'quantity',
+        'unit',
         'price',
         'is_purchased',
-        'deleted'
+        'deleted',
     ];
-     protected $hidden = [
-        'deleted'
+
+    protected $hidden = [
+        'deleted',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'float',
+            'price' => 'float',
+        ];
+    }
 
     public function shoppingList()
     {

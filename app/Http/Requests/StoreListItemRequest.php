@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\ShoppingListItem;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreListItemRequest extends FormRequest
 {
@@ -23,6 +25,13 @@ class StoreListItemRequest extends FormRequest
             if ($pid === '' || $pid === null || (is_numeric($pid) && (int) $pid <= 0)) {
                 $input['product_id'] = null;
             }
+        }
+
+        if (array_key_exists('unit', $input)) {
+            $unit = trim((string) ($input['unit'] ?? ''));
+            $input['unit'] = $unit === '' ? ShoppingListItem::UNIT_UNITS : strtolower($unit);
+        } elseif ($this->isMethod('post')) {
+            $input['unit'] = ShoppingListItem::UNIT_UNITS;
         }
 
         if ($this->isMethod('post')) {
@@ -48,7 +57,8 @@ class StoreListItemRequest extends FormRequest
             'uuid' => 'nullable|string',
             'product_id' => 'nullable|integer|exists:products,id',
             'name' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
+            'quantity' => 'required|numeric|gt:0',
+            'unit' => ['nullable', 'string', Rule::in(ShoppingListItem::ALLOWED_UNITS)],
             'price' => 'nullable|numeric|min:0',
             'is_purchased' => 'nullable|boolean',
         ];
@@ -57,6 +67,8 @@ class StoreListItemRequest extends FormRequest
             foreach ($rules as $key => $rule) {
                 if (is_string($rule)) {
                     $rules[$key] = 'sometimes|' . $rule;
+                } elseif (is_array($rule)) {
+                    $rules[$key] = array_merge(['sometimes'], $rule);
                 }
             }
         }

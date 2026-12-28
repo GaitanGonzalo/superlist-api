@@ -36,7 +36,8 @@ class UpdateListItemAction
             $item->update([
                 'product_id' => $productId,
                 'name' => isset($data['name']) ? TextNormalizer::upper((string) $data['name']) : $item->name,
-                'quantity' => isset($data['quantity']) ? (int) $data['quantity'] : $item->quantity,
+                'quantity' => isset($data['quantity']) ? (float) $data['quantity'] : $item->quantity,
+                'unit' => isset($data['unit']) ? strtolower((string) $data['unit']) : ($item->unit ?: ShoppingListItem::UNIT_UNITS),
                 'price' => array_key_exists('price', $data) && $data['price'] !== null ? (float) $data['price'] : $item->price,
                 'is_purchased' => isset($data['is_purchased']) ? ($data['is_purchased'] ? 1 : 0) : $item->is_purchased,
                 'deleted' => 0, // Reactivate if updated

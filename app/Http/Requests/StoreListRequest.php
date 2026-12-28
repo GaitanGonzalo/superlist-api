@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\ShoppingListItem;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreListRequest extends FormRequest
 {
@@ -42,6 +44,11 @@ class StoreListRequest extends FormRequest
                 if (!array_key_exists('is_purchased', $item) || $item['is_purchased'] === null) {
                     $input['product_list'][$idx]['is_purchased'] = false;
                 }
+                if (!array_key_exists('unit', $item) || $item['unit'] === null || trim((string) $item['unit']) === '') {
+                    $input['product_list'][$idx]['unit'] = ShoppingListItem::UNIT_UNITS;
+                } else {
+                    $input['product_list'][$idx]['unit'] = strtolower(trim((string) $item['unit']));
+                }
             }
         }
 
@@ -68,7 +75,8 @@ class StoreListRequest extends FormRequest
             'product_list.*.uuid' => 'nullable|string',
             'product_list.*.product_id' => 'nullable|integer|exists:products,id',
             'product_list.*.name' => 'required|string|max:255',
-            'product_list.*.quantity' => 'required|integer|min:1',
+            'product_list.*.quantity' => 'required|numeric|gt:0',
+            'product_list.*.unit' => ['nullable', 'string', Rule::in(ShoppingListItem::ALLOWED_UNITS)],
             'product_list.*.price' => 'nullable|numeric|min:0',
             'product_list.*.is_purchased' => 'nullable|boolean',
         ];

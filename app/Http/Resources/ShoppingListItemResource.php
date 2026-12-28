@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\ShoppingListItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,7 +26,8 @@ class ShoppingListItemResource extends JsonResource
             'shopping_list_id' => (int) $this->shopping_list_id,
             'product_id' => $this->product_id !== null ? (int) $this->product_id : null,
             'name' => $resolvedName,
-            'quantity' => (int) $this->quantity,
+            'quantity' => (float) $this->quantity,
+            'unit' => !empty($this->unit) ? (string) $this->unit : ShoppingListItem::UNIT_UNITS,
             'price' => (float) $this->price,
             'is_purchased' => (int) $this->is_purchased,
             'created_at' => $this->created_at,
