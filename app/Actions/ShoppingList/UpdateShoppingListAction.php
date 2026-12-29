@@ -50,6 +50,9 @@ class UpdateShoppingListAction
                 'store_address' => array_key_exists('store_address', $data)
                     ? TextNormalizer::upper($data['store_address'])
                     : $shoppingList->store_address,
+                'purchase_date' => array_key_exists('purchase_date', $data) && !empty($data['purchase_date'])
+                    ? \Carbon\Carbon::parse((string) $data['purchase_date'])->toDateString()
+                    : $shoppingList->purchase_date,
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : $shoppingList->is_finished,
                 'finished_at' => $data['finished_at'] ?? $shoppingList->finished_at,
                 'total_spent' => (float) ($data['total_spent'] ?? $shoppingList->total_spent ?? 0.00),
@@ -114,7 +117,11 @@ class UpdateShoppingListAction
             // Register prices if store is defined and items have catalog product_id
             $storeId = $shoppingList->store_id;
             if (!empty($storeId) && !empty($productList)) {
-                $catalogItems = array_filter($productList, fn($item) => !empty($item['product_id']));
+                $recordedAt = $shoppingList->effectivePriceRecordedAt()->toDateTimeString();
+                $catalogItems = array_map(
+                    fn($item) => array_merge($item, ['recorded_at' => $item['recorded_at'] ?? $recordedAt]),
+                    array_filter($productList, fn($item) => !empty($item['product_id']))
+                );
                 if (!empty($catalogItems)) {
                     $this->registerPriceAction->execute($userId, $storeId, $catalogItems);
                 }

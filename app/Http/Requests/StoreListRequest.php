@@ -67,6 +67,7 @@ class StoreListRequest extends FormRequest
             'store_id' => 'nullable|string',
             'store_name' => 'nullable|string|max:255',
             'store_address' => 'nullable|string|max:255',
+            'purchase_date' => 'nullable|date',
             'is_finished' => 'nullable|boolean',
             'finished_at' => 'nullable|date_format:Y-m-d H:i:s',
             'total_spent' => 'nullable|numeric',

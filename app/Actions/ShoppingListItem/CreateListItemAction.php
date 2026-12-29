@@ -49,6 +49,7 @@ class CreateListItemAction
                 $this->registerPriceAction->execute($userId, $shoppingList->store_id, [[
                     'product_id' => $productId,
                     'price' => (float) ($data['price'] ?? 0.00),
+                    'recorded_at' => $shoppingList->effectivePriceRecordedAt()->toDateTimeString(),
                 ]]);
             }
 

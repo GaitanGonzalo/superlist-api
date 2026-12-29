@@ -48,6 +48,7 @@ class UpdateListItemAction
                 $this->registerPriceAction->execute($userId, $shoppingList->store_id, [[
                     'product_id' => $item->product_id,
                     'price' => (float) $item->price,
+                    'recorded_at' => $shoppingList->effectivePriceRecordedAt()->toDateTimeString(),
                 ]]);
             }
 

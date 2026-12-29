@@ -33,11 +33,13 @@ class DeleteShoppingListAction
 
             // Flush any unlogged cataloged item prices into products_prices_stores before soft-delete
             if (!empty($shoppingList->store_id) && $activeItems->isNotEmpty()) {
+                $recordedAt = $shoppingList->effectivePriceRecordedAt()->toDateTimeString();
                 $pricePayload = $activeItems
                     ->filter(fn ($item) => !empty($item->product_id) && (float) $item->price > 0)
                     ->map(fn ($item) => [
                         'product_id' => (int) $item->product_id,
                         'price' => (float) $item->price,
+                        'recorded_at' => $recordedAt,
                     ])
                     ->values()
                     ->all();

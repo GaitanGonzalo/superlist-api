@@ -50,6 +50,9 @@ class CreateShoppingListAction
                 'store_address' => isset($data['store_address'])
                     ? TextNormalizer::upper($data['store_address'])
                     : null,
+                'purchase_date' => !empty($data['purchase_date'])
+                    ? \Carbon\Carbon::parse((string) $data['purchase_date'])->toDateString()
+                    : now()->toDateString(),
                 'is_finished' => isset($data['is_finished']) ? ($data['is_finished'] ? 1 : 0) : 0,
                 'finished_at' => $data['finished_at'] ?? null,
                 'total_spent' => (float) ($data['total_spent'] ?? 0.00),
@@ -88,7 +91,11 @@ class CreateShoppingListAction
 
                 // Register prices if store is defined and items have catalog product_id
                 if (!empty($shoppingList->store_id)) {
-                    $catalogItems = array_filter($productList, fn($item) => !empty($item['product_id']));
+                    $recordedAt = $shoppingList->effectivePriceRecordedAt()->toDateTimeString();
+                    $catalogItems = array_map(
+                        fn($item) => array_merge($item, ['recorded_at' => $item['recorded_at'] ?? $recordedAt]),
+                        array_filter($productList, fn($item) => !empty($item['product_id']))
+                    );
                     if (!empty($catalogItems)) {
                         $this->registerPriceAction->execute($userId, $shoppingList->store_id, $catalogItems);
                     }

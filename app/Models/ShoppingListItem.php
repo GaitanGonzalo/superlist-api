@@ -9,6 +9,7 @@ class ShoppingListItem extends Model
     public const UNIT_UNITS = 'u';
     public const UNIT_KG = 'kg';
     public const UNIT_G = 'g';
+    public const UNIT_L = 'l';
 
     /**
      * @var list<string>
@@ -17,6 +18,7 @@ class ShoppingListItem extends Model
         self::UNIT_UNITS,
         self::UNIT_KG,
         self::UNIT_G,
+        self::UNIT_L,
     ];
 
     protected $fillable = [

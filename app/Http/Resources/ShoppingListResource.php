@@ -22,6 +22,10 @@ class ShoppingListResource extends JsonResource
             ? $store->address
             : $this->store_address;
 
+        $resolvedPurchaseDate = $this->purchase_date
+            ? \Carbon\Carbon::parse($this->purchase_date)->format('Y-m-d')
+            : ($this->created_at ? \Carbon\Carbon::parse($this->created_at)->format('Y-m-d') : null);
+
         return [
             'id' => $this->id,
             'uuid' => !empty($this->uuid) ? $this->uuid : (string) $this->id,
@@ -29,6 +33,7 @@ class ShoppingListResource extends JsonResource
             'store_id' => $this->store_id,
             'store_name' => $resolvedStoreName,
             'store_address' => $resolvedStoreAddress,
+            'purchase_date' => $resolvedPurchaseDate,
             'is_finished' => (int) $this->is_finished,
             'finished_at' => $this->finished_at,
             'total_spent' => (float) $this->total_spent,

@@ -57,6 +57,7 @@ class PromoteListItemAction
                 $this->registerPriceAction->execute($user->id, $shoppingList->store_id, [[
                     'product_id' => $product->id,
                     'price' => (float) $item->price,
+                    'recorded_at' => $shoppingList->effectivePriceRecordedAt()->toDateTimeString(),
                 ]]);
             }
 
