@@ -98,6 +98,7 @@ class ProductsPricesStoresController extends Controller
                 ->with([
                     'product:id,name,ean_code',
                     'store:id,name,address',
+                    'user:id,name,last_name',
                 ])
                 ->orderByDesc('recorded_at')
                 ->orderByDesc('id');
@@ -290,16 +291,98 @@ class ProductsPricesStoresController extends Controller
     }
 
     /**
-     * Admin moderation endpoint to approve or reject a flagged outlier price.
+     * Direct append-only price creation / audit correction for authorized users.
      */
-    public function review(Request $request, $priceId): JsonResponse
-    {
+    public function store(
+        Request $request,
+        RegisterPriceAction $action,
+        \App\Services\Control\FeatureFlagService $featureFlagService
+    ): JsonResponse {
         try {
             $user = $request->user();
-            if (!$user || !$user->isAdmin()) {
+            if (!$user || (!$user->isAdmin() && !$featureFlagService->isEnabled($user, 'menu.prices_products'))) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Solo los administradores pueden moderar precios marcados',
+                    'message' => 'No tiene permisos para auditar o registrar precios directos',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403,
+                    ],
+                ], 403);
+            }
+
+            $validated = $request->validate([
+                'store_id' => 'required',
+                'product_id' => 'required|integer|exists:products,id',
+                'price' => 'required|numeric|gt:0',
+                'recorded_at' => 'nullable|date',
+            ]);
+
+            $priceRow = $action->recordDirectAuditPrice(
+                (int) $user->id,
+                $validated['store_id'],
+                (int) $validated['product_id'],
+                (float) $validated['price'],
+                $validated['recorded_at'] ?? null
+            );
+
+            if (!$priceRow) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Comercio no encontrado',
+                    'errors' => [
+                        'store_id' => ['El comercio especificado no existe'],
+                    ],
+                ], 404);
+            }
+
+            $priceRow->load([
+                'product:id,name,ean_code',
+                'store:id,name,address',
+                'user:id,name,last_name',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Precio registrado exitosamente',
+                'data' => new PriceHistoryResource($priceRow),
+            ], 201);
+        } catch (ValidationException $ve) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación al registrar precio',
+                'errors' => $ve->errors(),
+            ], 422);
+        } catch (\Throwable $th) {
+            Log::error('Error storing direct audit price: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo registrar el precio',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
+            ], 500);
+        }
+    }
+
+    /**
+     * Admin / authorized auditor moderation endpoint to approve or reject a flagged outlier price.
+     */
+    public function review(
+        Request $request,
+        $priceId,
+        \App\Services\Control\FeatureFlagService $featureFlagService
+    ): JsonResponse {
+        try {
+            $user = $request->user();
+            if (!$user || (!$user->isAdmin() && !$featureFlagService->isEnabled($user, 'menu.prices_products'))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Solo los administradores o auditores habilitados pueden moderar precios marcados',
                     'errors' => [
                         'error' => 'Forbidden',
                         'statusCode' => 403,
@@ -367,7 +450,11 @@ class ProductsPricesStoresController extends Controller
                 $priceRow->save();
             });
 
-            $priceRow->refresh()->load(['product:id,name,ean_code', 'store:id,name,address']);
+            $priceRow->refresh()->load([
+                'product:id,name,ean_code',
+                'store:id,name,address',
+                'user:id,name,last_name',
+            ]);
 
             return response()->json([
                 'success' => true,

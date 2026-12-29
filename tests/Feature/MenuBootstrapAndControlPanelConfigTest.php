@@ -37,7 +37,7 @@ class MenuBootstrapAndControlPanelConfigTest extends TestCase
         $this->assertNotEmpty($data['root_items']);
         $this->assertNotEmpty($data['groups']);
         $this->assertContains('menu.home', $data['enabled_keys']);
-        $this->assertSame(13, Feature::menus()->count());
+        $this->assertSame(15, Feature::menus()->count());
     }
 
     public function test_control_panel_check_config_command_reports_ok_without_leaking_secret(): void

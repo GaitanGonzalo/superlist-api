@@ -164,6 +164,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('lists')->gro
 
 // PRICE HISTORY & BEST OPTION
 Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('prices')->group(function () {
+    Route::post('/', [ProductsPricesStoresController::class, 'store'])->name('api.prices.store');
     Route::get('/history', [ProductsPricesStoresController::class, 'history'])->name('api.prices.history');
     Route::post('/best-option', [ProductsPricesStoresController::class, 'bestOption'])->name('api.prices.best_option');
     Route::post('/report-batch', [ProductsPricesStoresController::class, 'reportBatch'])->name('api.prices.report_batch');

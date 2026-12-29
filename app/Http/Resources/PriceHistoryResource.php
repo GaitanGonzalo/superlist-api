@@ -30,6 +30,12 @@ class PriceHistoryResource extends JsonResource
             'store_name' => $this->whenLoaded('store', fn () => $this->store?->name),
             'store_address' => $this->whenLoaded('store', fn () => $this->store?->address),
             'user_id' => (int) $this->user_id,
+            'user_name' => $this->whenLoaded('user', function () {
+                if (!$this->user) {
+                    return null;
+                }
+                return trim(($this->user->name ?? '') . ' ' . ($this->user->last_name ?? ''));
+            }),
         ];
     }
 }

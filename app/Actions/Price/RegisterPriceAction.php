@@ -196,6 +196,69 @@ class RegisterPriceAction
         });
     }
 
+    /**
+     * Record a direct audit/corrected price append-only without mutating prior historical rows.
+     * Bypasses automatic outlier flagging so authorized auditors/admins can correct erroneous prices.
+     *
+     * @param int $userId
+     * @param string|int $storeIdInput
+     * @param int $productId
+     * @param float $price
+     * @param mixed $recordedAtInput
+     * @return ProductsPricesStores|null
+     */
+    public function recordDirectAuditPrice(
+        int $userId,
+        $storeIdInput,
+        int $productId,
+        float $price,
+        mixed $recordedAtInput = null
+    ): ?ProductsPricesStores {
+        $store = Stores::where('id', $storeIdInput)
+            ->orWhere('uuid', $storeIdInput)
+            ->first();
+
+        if (!$store) {
+            return null;
+        }
+
+        $storeId = (int) $store->id;
+        $roundedPrice = round($price, 2);
+        $recordedAt = $this->parseRecordedAt($recordedAtInput);
+
+        return DB::transaction(function () use ($userId, $storeId, $productId, $roundedPrice, $recordedAt): ProductsPricesStores {
+            $activePrice = ProductsPricesStores::query()
+                ->activeValid()
+                ->where('store_id', $storeId)
+                ->where('product_id', $productId)
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->first();
+
+            $activeDate = $activePrice?->recorded_at ?? $activePrice?->created_at;
+            $shouldBeActive = $activePrice === null || $activeDate === null || $recordedAt->greaterThanOrEqualTo($activeDate);
+
+            if ($shouldBeActive) {
+                ProductsPricesStores::query()
+                    ->where('store_id', $storeId)
+                    ->where('product_id', $productId)
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
+            }
+
+            return ProductsPricesStores::create([
+                'user_id' => $userId,
+                'store_id' => $storeId,
+                'product_id' => $productId,
+                'price' => $roundedPrice,
+                'is_active' => $shouldBeActive,
+                'recorded_at' => $recordedAt,
+                'validation_status' => ProductsPricesStores::STATUS_VALID,
+                'anomaly_reason' => null,
+            ]);
+        });
+    }
+
     private function parseRecordedAt(mixed $value): Carbon
     {
         if (!empty($value)) {

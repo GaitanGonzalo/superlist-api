@@ -22,7 +22,7 @@ class UserMenuAndGroupingTest extends TestCase
     public function test_menu_features_seeder_is_idempotent_and_preserves_customizations(): void
     {
         $initialCount = Feature::menus()->count();
-        $this->assertSame(13, $initialCount);
+        $this->assertSame(15, $initialCount);
 
         $favorites = Feature::where('key', 'menu.favorites')->firstOrFail();
         $products = Feature::where('key', 'menu.catalog_products')->firstOrFail();
@@ -32,7 +32,7 @@ class UserMenuAndGroupingTest extends TestCase
 
         (new MenuFeaturesSeeder())->run();
 
-        $this->assertSame(13, Feature::menus()->count());
+        $this->assertSame(15, Feature::menus()->count());
         $this->assertTrue($favorites->fresh()->default_enabled);
         $this->assertNull($products->fresh()->menu_group_id);
     }
