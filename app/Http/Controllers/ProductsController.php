@@ -156,7 +156,7 @@ class ProductsController extends Controller
 
             $data = TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']);
             $data['user_creator_id'] = $user->id;
-            $data['weight'] = isset($data['weight']) && $data['weight'] !== null ? (int) $data['weight'] : 0;
+            $data['weight'] = isset($data['weight']) && $data['weight'] !== null ? (float) $data['weight'] : 0.0;
             $data['deleted'] = 0;
 
             if ($user->isAdmin()) {
@@ -282,8 +282,8 @@ class ProductsController extends Controller
             }
 
             $updateData = TextNormalizer::upperKeys($request->validated(), ['name', 'caracteristics', 'um']);
-            if (array_key_exists('weight', $updateData) && $updateData['weight'] === null) {
-                $updateData['weight'] = 0;
+            if (array_key_exists('weight', $updateData)) {
+                $updateData['weight'] = $updateData['weight'] !== null ? (float) $updateData['weight'] : 0.0;
             }
             $product->update($updateData);
 
@@ -304,6 +304,78 @@ class ProductsController extends Controller
                     'error' => 'Internal Server Error',
                     'statusCode' => 500
                 ]
+            ], 500);
+        }
+    }
+
+    /**
+     * Soft-delete a catalog product (Admin any, Collaborator own only, preserving price history).
+     *
+     * @param Request $request
+     * @param int|string $productId
+     * @return JsonResponse
+     */
+    public function destroy(Request $request, $productId): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            if (!$user || !$user->canManageProducts()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permisos para eliminar productos del catálogo',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403,
+                    ],
+                ], 403);
+            }
+
+            $product = Products::where('deleted', 0)->find($productId);
+            if (!$product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Producto no encontrado',
+                    'errors' => [
+                        'error' => 'Not Found',
+                        'statusCode' => 404,
+                    ],
+                ], 404);
+            }
+
+            if (!$user->canEditProduct($product)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tiene permisos para eliminar este producto de otro colaborador o administrador',
+                    'errors' => [
+                        'error' => 'Forbidden',
+                        'statusCode' => 403,
+                    ],
+                ], 403);
+            }
+
+            $product->deleted = 1;
+            $product->updated_at = now();
+            $product->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Producto eliminado exitosamente',
+                'data' => [
+                    'id' => (int) $product->id,
+                ],
+            ], 200);
+        } catch (\Throwable $th) {
+            Log::error('Error deleting product: ' . $th->getMessage(), [
+                'trace' => $th->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al eliminar producto',
+                'errors' => [
+                    'error' => 'Internal Server Error',
+                    'statusCode' => 500,
+                ],
             ], 500);
         }
     }

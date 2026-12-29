@@ -45,7 +45,7 @@ class QuickCreateOrResolveProductAction
             'rubro_id' => isset($data['rubro_id']) && $data['rubro_id'] !== '' ? (string) $data['rubro_id'] : null,
             'subrubro_id' => $data['subrubro_id'] ?? null,
             'caracteristics' => $normalized['caracteristics'] ?? null,
-            'weight' => isset($data['weight']) && $data['weight'] !== null ? (int) $data['weight'] : 0,
+            'weight' => isset($data['weight']) && $data['weight'] !== null ? (float) $data['weight'] : 0.0,
             'um' => $normalized['um'] ?? null,
             'deleted' => 0,
         ];

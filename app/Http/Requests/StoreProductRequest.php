@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreProductRequest extends FormRequest
 {
@@ -23,13 +24,18 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
-            'ean_code' => 'required|string|max:20|unique:products,ean_code',
+            'ean_code' => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('products', 'ean_code')->where('deleted', 0),
+            ],
             'brand_id' => 'nullable|integer',
             'products_category_id' => 'nullable|integer',
             'rubro_id' => 'nullable|string|max:255',
             'subrubro_id' => 'nullable|integer|exists:subrubros,id',
             'caracteristics' => 'nullable|string|max:255',
-            'weight' => 'nullable|integer|min:0',
+            'weight' => 'nullable|numeric|min:0',
             'um' => 'nullable|string|max:20',
         ];
     }

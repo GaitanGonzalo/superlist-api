@@ -41,7 +41,7 @@ class PromoteListItemRequest extends FormRequest
             'rubro_id' => 'nullable|string|max:255',
             'subrubro_id' => 'nullable|integer|exists:subrubros,id',
             'caracteristics' => 'nullable|string|max:255',
-            'weight' => 'nullable|integer|min:0',
+            'weight' => 'nullable|numeric|min:0',
             'um' => 'nullable|string|max:20',
         ];
     }

@@ -35,6 +35,7 @@ class Products extends Model
     protected function casts(): array
     {
         return [
+            'weight' => 'float',
             'reviewed_at' => 'datetime',
         ];
     }

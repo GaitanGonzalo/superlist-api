@@ -87,6 +87,7 @@ Route::middleware(['jwt_cookies', 'jwt_auth', 'auth:api'])->prefix('products')->
     Route::post('/', [ProductsController::class, 'store'])->name('api.products.store');
     Route::match(['put', 'patch'], '/{product_id}', [ProductsController::class, 'update'])->name('api.products.update');
     Route::patch('/{product_id}/review', [ProductsController::class, 'review'])->name('api.products.review');
+    Route::delete('/{product_id}', [ProductsController::class, 'destroy'])->name('api.products.destroy');
 });
 
 // CATALOG TAXONOMY (Categories -> Rubros -> Subrubros)

@@ -24,7 +24,7 @@ class ProductResource extends JsonResource
             'rubro_id' => $this->rubro_id,
             'subrubro_id' => $this->subrubro_id ? (int)$this->subrubro_id : null,
             'caracteristics' => $this->caracteristics,
-            'weight' => (int)$this->weight,
+            'weight' => $this->weight !== null ? (float) $this->weight : 0.0,
             'um' => $this->um,
             'review_status' => $this->review_status ?? 'approved',
             'reviewed_by' => $this->reviewed_by ? (int)$this->reviewed_by : null,
