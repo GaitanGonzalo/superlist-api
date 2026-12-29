@@ -312,15 +312,19 @@ class ShoppingListController extends Controller
             }
 
             $onlyMine = filter_var($request->query('only_mine', false), FILTER_VALIDATE_BOOLEAN);
+            $includeStale = $request->has('include_stale')
+                ? filter_var($request->query('include_stale', true), FILTER_VALIDATE_BOOLEAN)
+                : true;
             $itemsPayload = $shoppingList->items
                 ->map(fn ($item) => [
                     'product_id' => $item->product_id !== null ? (int) $item->product_id : null,
-                    'quantity' => max(1, (int) $item->quantity),
+                    'quantity' => (float) $item->quantity > 0 ? (float) $item->quantity : 1.0,
+                    'unit' => !empty($item->unit) ? strtolower((string) $item->unit) : 'u',
                 ])
                 ->values()
                 ->all();
 
-            $result = $action->execute($user, $itemsPayload, $onlyMine);
+            $result = $action->execute($user, $itemsPayload, $onlyMine, $includeStale);
 
             return response()->json([
                 'success' => true,

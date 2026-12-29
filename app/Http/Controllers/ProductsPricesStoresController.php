@@ -201,16 +201,23 @@ class ProductsPricesStoresController extends Controller
             $validated = $request->validate([
                 'items' => 'required|array',
                 'items.*.product_id' => 'nullable|integer',
-                'items.*.quantity' => 'nullable|integer|min:1',
+                'items.*.quantity' => 'nullable|numeric|gt:0',
+                'items.*.unit' => ['nullable', 'string', \Illuminate\Validation\Rule::in(\App\Models\ShoppingListItem::ALLOWED_UNITS)],
                 'only_mine' => 'nullable|boolean',
+                'include_stale' => 'nullable|boolean',
             ]);
 
             $onlyMine = filter_var(
                 $validated['only_mine'] ?? $request->query('only_mine', false),
                 FILTER_VALIDATE_BOOLEAN
             );
+            $includeStale = array_key_exists('include_stale', $validated)
+                ? filter_var($validated['include_stale'], FILTER_VALIDATE_BOOLEAN)
+                : ($request->has('include_stale')
+                    ? filter_var($request->query('include_stale', true), FILTER_VALIDATE_BOOLEAN)
+                    : true);
 
-            $result = $action->execute($request->user(), $validated['items'], $onlyMine);
+            $result = $action->execute($request->user(), $validated['items'], $onlyMine, $includeStale);
 
             return response()->json([
                 'success' => true,
